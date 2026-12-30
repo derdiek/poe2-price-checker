@@ -357,7 +357,7 @@ class Parser:
     def _properties(self, it, props):
         def rng(s):
             return [(float(a) + float(b)) / 2 for a, b in re.findall(r"(\d+)-(\d+)", s.replace(",", ""))]
-        found = {}
+        found, info = {}, set()                     # info: nur angezeigt, gesucht wird mit dem Hauptwert
         # Trade-Seite rechnet mit voller Qualität, außer das Item ist nicht mehr veränderbar
         q = 1 if it.corrupted else (1 + max(it.quality, 20) / 100) / (1 + it.quality / 100)
         if it.category.startswith("weapon") and "Attacks per Second" in props:
@@ -367,10 +367,11 @@ class Parser:
                       ("Elemental Damage", "Fire Damage", "Cold Damage", "Lightning Damage")) * aps
             chaos = sum(rng(props.get("Chaos Damage", ""))) * aps
             total = phys + ele + chaos
-            if total and max(phys, ele) >= total * 0.75:
-                found["pdps" if phys >= ele else "edps"] = max(phys, ele)
-            elif total:
-                found["dps"] = total
+            main = "dps" if max(phys, ele) < total * 0.75 else "pdps" if phys >= ele else "edps"
+            found = {k: v for k, v in (("dps", total), ("pdps", phys), ("edps", ele)) if v}
+            if [phys, ele, chaos].count(0) == 2:        # nur eine Schadensart: gesamt wäre derselbe Wert
+                found = {k: v for k, v in found.items() if k == main}
+            info = set(found) - {main}
         if it.category.startswith("armour"):
             for name, pid in DEFENCES.items():
                 if v := self._num(props.get(name)):
@@ -393,7 +394,7 @@ class Parser:
             elif "spirit" in found and k == "#% increased spirit":
                 m.enabled, m.note = False, "in Spirit enthalten"
         if it.rarity not in ("Unique", "Normal") or covered:
-            it.mods[:0] = [Mod(PROP_LABEL[p], "prop", round(v, 1), prop=p, enabled=it.rarity != "Normal")
+            it.mods[:0] = [Mod(PROP_LABEL[p], "prop", round(v, 1), prop=p, enabled=it.rarity != "Normal" and p not in info)
                            for p, v in found.items()]
 
     # ---------- Elementarwiderstände zusammenfassen ----------

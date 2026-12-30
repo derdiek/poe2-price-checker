@@ -45,7 +45,7 @@ sammeln sich die Preise, ein Klick zeigt die Einzelheiten.
 2. Bei weniger als 3 Treffern lockert das Tool die Suche: erst ohne Nebenwerte (Regeneration, Lichtradius usw.),
    dann dürfen 1, 2 oder 3 wichtige Modifier fehlen. Ab 5 wichtigen Modifiern beginnt es gleich mit „einer darf fehlen“
    und sucht nur bei sehr vielen Treffern strenger. Das Fenster nennt die verwendete Stufe.
-3. Elementarwiderstände zählen als Summe. Bei Waffen zählt die DPS, bei Rüstungen der Abwehrwert (mit 20 % Qualität).
+3. Elementarwiderstände zählen als Summe. Bei Waffen zählt die DPS (bei gemischtem Schaden stehen gesamt, physisch und elementar da, gesucht wird mit dem Hauptwert), bei Rüstungen der Abwehrwert (mit 20 % Qualität).
 4. Bei Uniques zählen nur Modifier mit Wertebereich, feste Werte sind abgewählt.
 5. Runen, Salbungen und Basiswerte sind abgewählt, lassen sich aber anhaken. Danach „Suchen“ drücken.
 6. Nicht korrumpierte Items werden nur mit nicht korrumpierten verglichen.
