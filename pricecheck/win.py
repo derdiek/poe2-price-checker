@@ -160,6 +160,13 @@ def monitor_rect(x, y):
     return r.left, r.top, r.right, r.bottom
 
 
+def click_without_focus(hwnd):
+    """Klicks lassen das Spiel im Vordergrund (WS_EX_NOACTIVATE), sonst fällt es aus dem Vollbild."""
+    style = u32.GetWindowLongW(w.HWND(hwnd), -20)
+    if not style & 0x08000000:
+        u32.SetWindowLongW(w.HWND(hwnd), -20, style | 0x08000000)
+
+
 def never_activate(hwnd):
     """Fenster nimmt nie den Fokus und lässt Mausklicks durch (WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_EX_LAYERED)."""
     u32.SetWindowLongW(w.HWND(hwnd), -20, u32.GetWindowLongW(w.HWND(hwnd), -20) | 0x08000000 | 0x20 | 0x80000)

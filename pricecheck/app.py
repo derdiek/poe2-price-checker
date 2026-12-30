@@ -722,6 +722,10 @@ class Movable:
         if alpha != self.alpha:
             self.alpha = alpha
             self.win.attributes("-alpha", alpha)
+            self.keep_game_active()                 # Tk setzt den Fensterstil dabei neu
+
+    def keep_game_active(self):
+        win.click_without_focus(win.toplevel_hwnd(self.win.winfo_id()))
 
     def hovered(self):
         x, y = win.cursor()
@@ -945,13 +949,16 @@ class Overlay(Movable):
         self.status.current(list(STATUS.values()).index(app.cfg["status"]))
         self.status.pack(side="left")
         self.status.bind("<<ComboboxSelected>>", lambda e: self._status_changed())
+        for box in (self.discount, self.status):    # das Auswahlmenü braucht den Fokus, bevor es aufklappt
+            box.bind("<ButtonPress-1>", lambda e: self.win.focus_force())
         button(foot, t("Suchen"), self._search).pack(side="right")
         self.web = button(foot, "Web", lambda: self.url and webbrowser.open(self.url))
         self.web.pack(side="right", padx=6)
 
     # ---------- Fenster ----------
     def _click(self, e):
-        if e.widget.winfo_class() not in ("TCombobox", "Listbox"):
+        """Den Fokus nur zum Tippen nehmen. Sonst bleibt das Spiel vorn, im Vollbild würde es umspringen."""
+        if isinstance(e.widget, tk.Entry) or self.game is None and e.widget.winfo_class() not in ("TCombobox", "Listbox"):
             self.win.focus_force()
         if isinstance(e.widget, tk.Entry):
             e.widget.focus_set()
@@ -1028,6 +1035,7 @@ class Overlay(Movable):
         self.win.deiconify()
         self.win.lift()
         self.visible = True
+        self.keep_game_active()
         if self.game and win.foreground() != self.game:
             win.focus(self.game)                    # Overlay darf dem Spiel nicht den Fokus nehmen
 
@@ -1293,6 +1301,7 @@ class PriceList(Movable):
         self.movable(head, self.title)
         self.search = entry(b, 40)
         self.search.bind("<KeyRelease>", lambda e: self._filter())
+        self.search.bind("<ButtonPress-1>", lambda e: self.search.focus_force())
         self.rows = tk.Frame(b, bg=BG)
         self.rows.pack(fill="x", pady=(8, 0))
         self.more = button(b, "", app.more_offers)
@@ -1375,6 +1384,7 @@ class PriceList(Movable):
         self.win.deiconify()
         self.win.lift()
         self.visible = True
+        self.keep_game_active()
 
     def show_scan(self, found, prices, place, error="", note=""):
         rect, (cx, cy), self.game = place

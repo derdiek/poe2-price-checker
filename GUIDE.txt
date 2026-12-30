@@ -1,12 +1,13 @@
-PoE2 Price Checker 0.9.22 (test version)
+PoE2 Price Checker 0.9.23 (test version)
 
 START
-1. Run PoE2PriceChecker-0.9.22.exe. No installation or login needed.
+1. Run PoE2PriceChecker-0.9.23.exe. No installation or login needed.
    The file is not signed, so Windows may show a SmartScreen warning.
    Please download it from derdiek.de only.
 2. Choose your league and, if needed, the language (Deutsch/English).
    The small window can be minimised. Closing it quits the tool.
-3. The game must run in English or German and in windowed or borderless mode.
+3. The game must run in English or German and preferably in borderless windowed mode.
+   In exclusive fullscreen the screen may flicker when the price window opens or closes.
 
 IN GAME
 Alt+E  Check the item under the mouse. You can check several items in a row without waiting,
