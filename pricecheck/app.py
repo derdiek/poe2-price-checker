@@ -29,7 +29,8 @@ RARITY = {"Normal": "#d0d0d0", "Magic": "#8f8fff", "Rare": "#ffff77", "Unique": 
 FONT = "Segoe UI"
 WIDTH = 500
 HISTORY = 10
-AUTO = 3            # so viele Belohnungen ohne Kurs sucht ein Scan von selbst am Markt
+RESERVE = 4         # so viele Prüfungen lässt die Belohnungsliste für Items übrig
+PAUSE = 15          # längere Wartezeiten (s) überbrückt die Belohnungsliste nicht
 CLOSE = ("time", "release", "never")
 GRACE = 0.25        # beim Schließen durch Loslassen: Zeit, um mit der Maus ins Fenster zu kommen oder kurz hinauszurutschen
 FEW = 3             # ab so wenigen freien Prüfungen warnt das Preisfenster
@@ -117,7 +118,7 @@ class App:
         self.locked_until = self.scan_no = 0
         self.locked_by_server = True
         self.german_game = self.looking = False
-        self.found = [], None, None
+        self.found, self.searching = ([], None, None), ""
         self._tick()
         self._watch()
 
@@ -371,24 +372,28 @@ class App:
     def _hotkey(self, hwnd):
         """Läuft im Hotkey-Thread."""
         rect, cur = win.window_rect(hwnd), win.cursor()
-        text = win.copy_item()
+        # Kopiert das Spiel nicht gleich, schon parallel die Belohnungen im Bild lesen. Kommt doch ein Item, zählt das.
+        decided, is_item = threading.Event(), threading.Event()
+        text = win.copy_item(on_slow=lambda: self._start_scan(hwnd, decided, is_item))
         if text:
+            is_item.set()
             self.post(self.check_text, text, (rect, cur, hwnd))
-        else:                                       # kein Item unter der Maus: Belohnungen im Bild lesen
-            self._start_scan(hwnd)
+        decided.set()
 
-    def _start_scan(self, hwnd):
+    def _start_scan(self, hwnd, decided, is_item):
         """Läuft im Hotkey-Thread: erst eigene Fenster ausblenden, dann Bildschirm lesen."""
         rect, cur = win.window_rect(hwnd), win.cursor()
         gone = threading.Event()
         self.post(lambda: (self._close(), self.root.update_idletasks(), gone.set()))
-        threading.Thread(target=self._scan, args=(hwnd, rect, cur, gone), daemon=True).start()
+        threading.Thread(target=self._scan, args=(hwnd, rect, cur, gone, decided, is_item), daemon=True).start()
 
-    def _scan(self, hwnd, rect, cur, gone):
+    def _scan(self, hwnd, rect, cur, gone, decided=None, is_item=None):
         gone.wait(1)
         time.sleep(0.06)
         try:
             lines = self.ocr.read(*rect)
+            if decided and decided.wait(2) and is_item.is_set():
+                return
             prices = self.prices
             if not prices:
                 raise scan.ScanError(t("Kurse werden noch geladen."))
@@ -403,46 +408,80 @@ class App:
             hits, local = (scan.find_items(lines, prices.ids, g, gems) for g in (None, self.parser.german.items))
             if len(local) != len(hits):
                 self.german_game = len(local) > len(hits)
-            found = [(n, q, prices.lookup(n)[1] or (prices.offer(n) or (0, None))[1]) for n, q in local]
+            found = [(n, q, prices.lookup(n)[1] or (prices.last(n) or (0, None))[1]) for n, q in local]
             self.scan_no += 1
             self.found = found, prices, (rect, cur, hwnd)
-            self.post(self.prices_win.show_scan, *self.found)
-            self._offers(self.scan_no, AUTO, gem and gem[0])
+            self.looking, self.searching = bool(self.unpriced()), ""
+            shown = threading.Event()
+            self.post(lambda f=self.found: (self.prices_win.show_scan(*f), shown.set()))
+            shown.wait(3)
+            self._offers(self.scan_no, False, gem and gem[0])
         except Exception as e:
             self.post(self.set_status, t("Scan fehlgeschlagen: {e}", e=e), True)
             self.post(self.prices_win.show_scan, None, self.prices, (rect, cur, hwnd), str(e))
 
-    def unpriced(self):
-        """Belohnungen des letzten Scans ohne Kurs, für die noch keine Marktsuche lief."""
+    def _aged(self):
+        """Belohnungen des letzten Scans, die weder Kurs noch aktuellen Marktpreis haben -> [(Name, alter Preis)]"""
         found, prices, _ = self.found
-        return list(dict.fromkeys(n for n, _, v in found if not v and not prices.offer(n)))
+        names = dict.fromkeys(n for n, _, _ in found if not prices.lookup(n)[1] and not prices.offer(n))
+        return [(n, (prices.last(n) or (0, None))[1]) for n in names]
 
-    def _offers(self, no, count, first=None):
-        """Marktpreise für Belohnungen ohne Kurs nachladen. Jede ist eine Suche, daher begrenzt."""
-        self.looking = True
+    def unpriced(self):
+        """Davon die, die sich zu suchen lohnt."""
+        return [n for n, v in self._aged() if v is None or v > self.cfg["scrap_below"]]
+
+    def cheap(self):
+        """Davon die, die zuletzt höchstens die Verschrottungsgrenze wert waren. Neue Suche nur auf Knopfdruck."""
+        return [n for n, v in self._aged() if v is not None and v <= self.cfg["scrap_below"]]
+
+    def _offers(self, no, forced, first=None):
+        """Marktpreise für Belohnungen ohne Kurs nachladen, solange die Liste offen ist. Ohne forced bleiben
+        ein paar Prüfungen für Items übrig, denn jede Belohnung kostet eine."""
+        note = ""
+
+        def show():
+            if no == self.scan_no:
+                self.post(lambda f=self.found, n=note: self.prices_win.show_scan(*f, "", n) if self.prices_win.visible else None)
+        active = lambda: no == self.scan_no and self.prices_win.visible
         try:
-            for name in sorted(self.unpriced(), key=lambda n: n != first)[:count]:      # die unter der Maus zuerst
-                if no != self.scan_no or not self.prices_win.visible and count > AUTO:
+            for name in sorted(self.unpriced() + (self.cheap() if forced else []), key=lambda n: n != first):      # die unter der Maus zuerst
+                if not forced and self.client.limiter.left()[0] <= RESERVE:
+                    note = t("Angehalten, damit noch Prüfungen für Items frei bleiben.")
                     break
+                wait = self.client.limiter.wait_time("search")
+                if wait > PAUSE:
+                    note = str(trade.RateLimited(wait))
+                    break
+                # Hier warten statt in der Suche, sonst müsste ein Item so lange mitwarten.
+                note = t("Kurze Pause wegen des Anfragelimits, geht gleich weiter.") if wait > 1 else ""
+                self.searching = name
+                show()
+                end = time.monotonic() + wait
+                while active() and time.monotonic() < end:
+                    time.sleep(0.05)
+                if not active():
+                    break
+                note = ""
                 try:
                     value = self.client.market_price(name, self.found[1])
                 except trade.TradeError as e:
-                    self.post(self.prices_win.show_scan, *self.found, "", str(e))
+                    note = str(e)
                     break
                 if no != self.scan_no:
                     break
                 found, prices, place = self.found
                 self.found = [(n, q, value if n == name else v) for n, q, v in found], prices, place
-                self.post(lambda f=self.found: self.prices_win.show_scan(*f) if self.prices_win.visible else None)
         finally:
             if no == self.scan_no:
-                self.looking = False
-                self.post(lambda: self.prices_win.show_scan(*self.found) if self.prices_win.visible and self.unpriced() == [] else self.prices_win.show_more())
+                self.looking, self.searching = False, ""
+                show()
 
     def more_offers(self):
+        if self.looking:
+            return
         self.looking = True
         self.prices_win.show_more()
-        threading.Thread(target=self._offers, args=(self.scan_no, 25), daemon=True).start()
+        threading.Thread(target=self._offers, args=(self.scan_no, True), daemon=True).start()
 
     def local_name(self, name):
         """Währungsname in der Sprache, in der das Spiel läuft."""
@@ -1277,9 +1316,10 @@ class PriceList(Movable):
     def show_more(self):
         """Knopf für Belohnungen, deren Marktpreis noch nicht gesucht wurde."""
         self.more.pack_forget()
-        n = len(self.app.unpriced()) if self.game and self.app.found[1] else 0
-        if n:
-            self.more.config(text=t("Suche Marktpreise …") if self.app.looking else t("Fehlende Preise suchen ({n})", n=n))
+        n, old = (len(self.app.unpriced()), len(self.app.cheap())) if self.game and self.app.found[1] else (0, 0)
+        if n or old:
+            self.more.config(text=t("Suche Marktpreise …") if self.app.looking else t("Fehlende Preise suchen ({n})", n=n + old) if n
+                             else t("Alte Preise neu laden ({n})", n=old))
             self.more.pack(fill="x", pady=(8, 0), before=self.info)
 
     def _fill(self, rows, prices, mark_best=False):
@@ -1297,12 +1337,19 @@ class PriceList(Movable):
             hint = t("{p} / Stück", p=trade.fmt_ex(value, prices)) if value and qty > 1 else ""
             if thin:
                 hint = t("kaum gehandelt")
+            elif mark_best and name == self.app.searching:
+                hint = t("wird gesucht …")
+            elif value and name in prices.market and not prices.offer(name) and not prices.lookup(name)[1]:
+                hours = int((time.time() - prices.market[name][0]) / 3600)
+                hint = t("Preis von vor {n} h", n=hours) if hours < 48 else t("Preis von vor {n} Tagen", n=hours // 24)
             elif value and name in prices.market:
                 hint = t("Marktangebot, Level unbekannt") if name in self.app.parser.gems else t("Marktangebot")
             elif not value and (near := prices.similar(name)):
                 hint = f"{self.app.local_name(near[0])}: {trade.fmt_ex(near[1], prices)}"
             elif not value and prices.offer(name):
                 hint = t("keine Angebote")
+            elif not value and mark_best:
+                hint = t("wartet") if self.app.looking else t("noch nicht gesucht")
             if not qty:                             # "Verisium Pile": wie viel darin ist, steht nicht da
                 hint = t("pro Stück, Menge unbekannt")
             shown = self.app.local_name(name)

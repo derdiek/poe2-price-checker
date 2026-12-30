@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.21 (Testversion)
+PoE2 Price Checker 0.9.22 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.21.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.22.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
@@ -13,10 +13,11 @@ Alt+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne Wart
        Am Remnant mit offener Belohnungsliste zeigt Alt+E die Kurse der Belohnungen
        in derselben Reihenfolge, das Wertvollste in Grün.
        Die Maus bleibt dabei einfach im Remnant.
-       Skill- und Support-Gemmen haben keinen Kurs. Für die ersten drei sucht das Tool
-       den Marktpreis selbst, den Rest per Knopf "Fehlende Preise suchen". Jede Gemme
-       zählt als eine Suche, die Preise bleiben 6 Stunden gespeichert. Das Level steht nicht
-       in der Liste, der Preis ist deshalb nur ein grober Richtwert.
+       Skill- und Support-Gemmen haben keinen Kurs, das Tool sucht sie nacheinander am Markt.
+       Jede zählt wie eine Item-Prüfung. Wird es knapp, hält die Liste an, der Rest kommt per Knopf.
+       Schließt du die Liste, hört die Suche auf. Preise gelten 6 Stunden. Was zuletzt höchstens
+       deine Verschrottungsgrenze wert war, wird nicht mehr von selbst neu gesucht, der alte Preis steht mit Alter da.
+       Das Level steht nicht in der Liste, der Preis ist deshalb nur ein grober Richtwert.
        Genauer: Maus auf den Skill, bis sein Fenster mit dem Level erscheint, dann Alt+E.
        Das Tool sucht dann nur diese Gemme mit diesem Level.
 Esc    Fenster schließen.

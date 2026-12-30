@@ -218,8 +218,9 @@ def set_clipboard(text):
     _clipboard(write)
 
 
-def copy_item(timeout=0.5):
-    """Drückt einmal Strg+Alt+C (Kopieren mit Affix-Details) und gibt den Item-Text zurück, sonst None."""
+def copy_item(timeout=0.5, on_slow=None):
+    """on_slow wird gerufen, wenn das Spiel nicht sofort kopiert, meist liegt dann kein Item unter der Maus.
+    Drückt einmal Strg+Alt+C (Kopieren mit Affix-Details) und gibt den Item-Text zurück, sonst None."""
     before = get_clipboard()
     seq = u32.GetClipboardSequenceNumber()
     held = {n: bool(u32.GetAsyncKeyState(vk) & 0x8000) for n, vk in VK.items()}
@@ -232,6 +233,9 @@ def copy_item(timeout=0.5):
     _send(keys)
     end = time.time() + timeout
     while time.time() < end:
+        if on_slow and time.time() > end - timeout + 0.12:
+            on_slow()
+            on_slow = None
         if u32.GetClipboardSequenceNumber() != seq:
             time.sleep(0.02)
             text = get_clipboard()

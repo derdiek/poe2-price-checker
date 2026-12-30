@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.21 (test version)
+PoE2 Price Checker 0.9.22 (test version)
 
 START
-1. Run PoE2PriceChecker-0.9.21.exe. No installation or login needed.
+1. Run PoE2PriceChecker-0.9.22.exe. No installation or login needed.
    The file is not signed, so Windows may show a SmartScreen warning.
    Please download it from derdiek.de only.
 2. Choose your league and, if needed, the language (Deutsch/English).
@@ -14,10 +14,11 @@ Alt+E  Check the item under the mouse. You can check several items in a row with
        At a remnant with the reward list open, Alt+E shows the rates of the rewards
        in the same order, the most valuable one in green.
        Just keep the mouse inside the remnant.
-       Skill and support gems have no rate. The tool looks up the market price of the
-       first three itself, the rest with the "Search missing prices" button. Each gem
-       counts as one search, prices are kept for 6 hours. The list does not show the
-       level, so the price is only a rough guide.
+       Skill and support gems have no rate, the tool searches them on the market one by one.
+       Each counts like one item check. If checks run low the list pauses, a button loads the rest.
+       Closing the list stops the search. Prices are valid for 6 hours. Whatever was last worth no
+       more than your scrap limit is not searched again by itself, its old price is shown with its age.
+       The list does not show the level, so the price is only a rough guide.
        More precise: hover the skill until its window with the level appears, then press
        Alt+E. The tool then searches only that gem at that level.
 Esc    Close the window.

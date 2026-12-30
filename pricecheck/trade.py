@@ -545,6 +545,7 @@ class Prices:
              "Essences", "UncutGems", "LineageSupportGems", "Idols", "Verisium", "Forgemarks")
 
     REFRESH = 1800
+    REMEMBER = 365 * 86400   # praktisch die ganze Liga (Datei je Liga): so lange bleibt ein alter Marktpreis bekannt, um billige nicht ständig neu zu suchen
     OFFER = 6 * 3600         # so lange gilt ein Marktpreis, jede neue Suche geht vom Anfragelimit ab
 
     def __init__(self, league, static):
@@ -567,11 +568,16 @@ class Prices:
         hit = self.market.get(name)
         return hit if hit and 0 <= time.time() - hit[0] < self.OFFER else None
 
+    def last(self, name):
+        """Letzter bekannter Marktpreis, auch wenn er inzwischen älter ist -> [Zeit, Preis oder None] oder None"""
+        hit = self.market.get(name)
+        return hit if hit and 0 <= time.time() - hit[0] < self.REMEMBER else None
+
     def keep(self, name, value):
         self.market[name] = [time.time(), value]
         try:
             CACHE.mkdir(exist_ok=True)
-            self.file.write_text(json.dumps({n: h for n, h in self.market.items() if self.offer(n)}), "utf8")
+            self.file.write_text(json.dumps({n: h for n, h in self.market.items() if self.last(n)}), "utf8")
         except OSError:
             pass
 
