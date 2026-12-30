@@ -63,6 +63,7 @@ class Mod:
     prop: str = ""
     shown: str = ""                 # Originaltext bei deutschem Spiel
     fixed: bool = False             # ohne Wertebereich, also bei jedem Exemplar gleich
+    roll: float | None = None       # Lage im Wertebereich: 0 = schlechtester, 1 = bester Wurf
 
     def bound(self, discount):
         """Suchgrenze nach Abschlag (discount 0.1 = 10 %)."""
@@ -290,12 +291,25 @@ class Parser:
                 if self._add(it, "\n".join(chunk), k, tier):
                     if advanced and not any(ROLL.search(l) for l in lines[i:i + n]):
                         it.mods[-1].fixed = True
+                    if advanced:
+                        self._note_roll(it.mods[-1], lines[i:i + n])
                     i += n
                     break
             else:
                 if certain and not re.match(r"^(?:Forged by|Geschmiedet) .*Aldur", lines[i]):       # Hinweis der Aldur-Runen, kein Modifier
                     it.unknown.append(lines[i])
                 i += 1
+
+    @staticmethod
+    def _note_roll(mod, lines):
+        """Lage des Werts in seinem Bereich merken, z. B. +8(0-20) = 0,4."""
+        spots = []
+        for v, a, b in re.findall(r"([+-]?\d[\d.,]*)\((-?[\d.]+)[-–—](-?[\d.]+)\)", " ".join(lines)):
+            lo, hi = float(a), float(b)
+            if hi != lo:
+                spots.append(min(1, max(0, (float(v.replace(",", "")) - lo) / (hi - lo))))
+        if spots:
+            mod.roll = sum(spots) / len(spots)
 
     def _add(self, it, text, kind, tier):
         if text.startswith("Grants Skill:"):

@@ -453,6 +453,13 @@ class Client:
         if n - nm and nm:
             steps.append((major, nm, tr("ohne Nebenwerte (Regeneration, Lichtradius usw.)")))
         start = 0
+        if item.rarity == "Unique":
+            best = self._slim(item, act)
+            if len(best) < len(act):             # zu umfangreich ohne Anmeldung: die besten Würfe, sonst zählt der Name
+                k = len([m for m in best if m.kind != "prop"])
+                return [(best, k, tr("die {k} besten von {n} Werten", k=k, n=len(act))),
+                        (best, (k + 1) // 2, tr("mindestens {a} der {k} besten Werte", a=(k + 1) // 2, k=k)),
+                        ([], 0, tr("nur nach dem Namen, Werte egal"))], 1
         for miss in (1, 2, 3):
             if nm - miss >= max(1, nm / 2):
                 steps.append((major, nm - miss, tr("mindestens {a} von {b} wichtigen Modifiern", a=nm - miss, b=nm)))
@@ -466,6 +473,24 @@ class Client:
         f = q["filters"]
         return (50 + 5 * (len(q["stats"][0]["filters"]) + 1) + 10 * ("misc_filters" in f)
                 + 10 * len(f.get("equipment_filters", {}).get("filters", {})))
+
+    @classmethod
+    def _slim(cls, item, mods, limit=95):
+        """Lässt Modifier weg, bis die Suche ohne Anmeldung erlaubt ist. Uniques behalten die besten Würfe."""
+        def cost(ms):
+            return cls._cost(cls.build_query(None, item, ms, 1, 0, {}))
+        mods = list(mods)
+        if item.rarity == "Unique":
+            def worth(m):
+                return m.kind != "prop", 0.5 if m.roll is None else m.roll, not m.minor
+        else:
+            main = max((m for m in mods if m.kind == "prop"), key=lambda m: m.value or 0, default=None)
+
+            def worth(m):                        # Hauptwert bleibt, weitere Abwehrwerte kosten am meisten Umfang
+                return m is main, m.kind != "prop", not m.minor, -(m.tier or 5)
+        while len(mods) > 1 and cost(mods) > limit:
+            mods.remove(min(reversed(mods), key=worth))
+        return mods
 
     def _search_fitting(self, query):
         """Zu umfangreiche Suchen schrittweise um Nebenfilter kürzen, die Modifier bleiben erhalten."""
@@ -489,6 +514,7 @@ class Client:
     def check(self, item, discount, opts, progress=lambda s: None):
         with self.lock:
             steps, i = self.plan(item)
+            active = [m for m in item.mods if m.enabled]
             if opts.get("exact"):
                 i = 0
             best, tried = None, set()
@@ -500,7 +526,17 @@ class Client:
                 progress(tr("Warte {t} auf die Trade-Seite …", t=fmt_wait(wait)) if 2 < wait <= MAX_WAIT
                          else tr("Suche: {desc} …", desc=desc))
                 try:
-                    r = self._search_fitting(self.build_query(item, mods, need, discount, opts))
+                    try:
+                        r = self._search_fitting(self.build_query(item, mods, need, discount, opts))
+                    except TooComplex:
+                        few = self._slim(item, mods)
+                        if len(few) == len(mods):
+                            raise
+                        k = len([m for m in few if m.kind != "prop"])
+                        mods, need = few, min(need, max(1, k - 1))
+                        desc = tr("mindestens {a} der {k} besten Werte", a=need, k=k)
+                        steps[i] = mods, need, desc
+                        r = self._search_fitting(self.build_query(item, mods, need, discount, opts))
                 except TradeError:
                     if best and best[0]["total"]:
                         break
@@ -519,9 +555,9 @@ class Client:
             progress(tr("Lade Angebote …"))
             listings = self._fetch(r) if r["result"] else []
             return {"total": r["total"], "span": min(20, len(r["result"])), "listings": listings, "desc": desc, "relaxed": level > 0,
-                    "missed": len([m for m in steps[level][0] if m.kind != "prop"]) - steps[level][1], "searches": len(tried),
+                    "missed": len([m for m in steps[level][0] or active if m.kind != "prop"]) - steps[level][1], "searches": len(tried),
                     "saved": self.oldest if not self.asked else None,       # ohne neue Anfrage beantwortet
-                    "wanted": compare.snapshot(steps[level][0], discount),
+                    "wanted": compare.snapshot(steps[level][0] or active, discount),
                     "url": f"{BASE}/trade2/search/poe2/{urllib.parse.quote(self.league)}/{urllib.parse.quote(r['id'])}"}
 
 

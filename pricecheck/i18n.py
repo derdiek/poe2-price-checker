@@ -137,6 +137,9 @@ EN = {
     "Summe Elementarwiderstände": "Total elemental resistance",
     "in DPS enthalten": "included in DPS", "in Abwehrwert enthalten": "included in defence",
     "in Spirit enthalten": "included in Spirit", "in Summe Ele-Res enthalten": "included in total ele res",
+    "die {k} besten von {n} Werten": "the best {k} of {n} values",
+    "mindestens {a} der {k} besten Werte": "at least {a} of the best {k} values",
+    "nur nach dem Namen, Werte egal": "by name only, any values",
     "fester Wert": "fixed value", "Salbung, austauschbar": "anointment, replaceable", "Rune, austauschbar": "rune, replaceable",
     "Skill der Basis": "base skill", "Basiswert": "base value",
 }
