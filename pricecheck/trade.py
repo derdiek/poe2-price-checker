@@ -1,11 +1,14 @@
 """Anfragen an die PoE2-Trade-Seite und poe.ninja, inklusive Ratenlimit und Suchstrategie."""
+import http.client
 import json
 import re
+import socket
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,6 +25,8 @@ MANY = 60            # ab so vielen Treffern lohnt eine strengere Suche
 ENOUGH = 3           # ab so vielen Treffern wird nicht weiter gelockert, jede Suche zählt gegen das Limit
 MEMO = 900           # so lange gilt eine Antwort der Trade-Seite, das Ergebnis ist dann als gespeichert gekennzeichnet
 SHARED = (28, 300)   # Suchen und Abrufe zusammen: gesperrt wurde einmal nach rund 32 in 5 min, ohne dass ein Einzellimit voll war
+CONNECT, ANSWER = 4, 15     # Sekunden für Verbindung (je Adresse) und Antwort
+SLOW = 5             # langsamere Antworten landen im Protokoll
 MAX_WAIT = 65        # so lange wartet das Tool still; darüber gibt es eine Meldung
 
 
@@ -213,14 +218,66 @@ def fmt_wait(s):
     return f"{int(s) + 1} s" if s < 90 else f"{round(s / 60)} min"
 
 
+def _connect(address, timeout=None, source_address=None, **_):
+    """Erst IPv4, dann IPv6, je Adresse nur kurz: Bei halb eingerichtetem IPv6 hängt sonst jede Verbindung."""
+    host, port = address
+    found = sorted(socket.getaddrinfo(host, port, type=socket.SOCK_STREAM), key=lambda a: a[0] != socket.AF_INET)
+    error = None
+    for family, kind, proto, _, addr in found[:4]:
+        s = socket.socket(family, kind, proto)
+        try:
+            s.settimeout(CONNECT)
+            s.connect(addr)
+            s.settimeout(timeout)
+            return s
+        except OSError as e:
+            error = e
+            s.close()
+    raise error or OSError(host)
+
+
+class _Https(http.client.HTTPSConnection):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self._create_connection = _connect
+
+
+class _Handler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_Https, req)
+
+
+_opener = urllib.request.build_opener(_Handler)
+
+
 def _open(url, body=None):
     h = {"User-Agent": UA, "Accept": "application/json"}
     data = None
     if body is not None:
         data = json.dumps(body).encode()
         h["Content-Type"] = "application/json"
-    with urllib.request.urlopen(urllib.request.Request(url, data, h), timeout=20) as r:
+    with _opener.open(urllib.request.Request(url, data, h), timeout=ANSWER) as r:
         return json.load(r), r.headers
+
+
+class NewestFirst:
+    """Sperre, bei der das zuletzt geprüfte Item zuerst drankommt, denn das steht im Fenster."""
+
+    def __init__(self):
+        self.cond, self.busy, self.queue = threading.Condition(), False, []
+
+    def __enter__(self):
+        me = object()
+        with self.cond:
+            self.queue.append(me)
+            self.cond.wait_for(lambda: not self.busy and self.queue[-1] is me)
+            self.queue.remove(me)
+            self.busy = True
+
+    def __exit__(self, *a):
+        with self.cond:
+            self.busy = False
+            self.cond.notify_all()
 
 
 def cached(name, url, max_age):
@@ -258,15 +315,18 @@ class Client:
         self.league = league
         self.limiter = limiter or RateLimiter()
         self.asked, self.oldest = 0, None       # je Prüfung: echte Anfragen, ältestes gespeichertes Ergebnis
-        self.lock = threading.Lock()
+        self.lock = NewestFirst()
         self.memo = {}
 
     # ---------- HTTP ----------
     def _request(self, policy, path, body=None):
         self.limiter.acquire(policy)
         self.asked += 1
+        start = time.monotonic()
         try:
             data, h = _open(BASE + path, body)
+            if (took := time.monotonic() - start) > SLOW:
+                self.limiter.log(f"{policy}: langsame Antwort, {took:.1f}s")
             self.limiter.update(policy, h)
             return data
         except urllib.error.HTTPError as e:
@@ -287,6 +347,7 @@ class Client:
             raise TradeError(tr("Trade-Seite meldet Fehler {code}: {msg}", code=e.code, msg=msg)) from e
         except (OSError, ValueError) as e:
             self.limiter.probe.clear()
+            self.limiter.log(f"{policy}: keine Antwort nach {time.monotonic() - start:.1f}s, {type(e).__name__}: {e}")
             raise TradeError(tr("Trade-Seite nicht erreichbar: {e}", e=e)) from e
 
     def _search(self, query):
@@ -503,10 +564,17 @@ class Prices:
                 return
             data, ids, ok, thin, units = {"exalted": 1.0}, {}, 0, set(), {}
             slug = "".join(c if c.isalnum() else "_" for c in self.league)
-            for typ in self.TYPES:
+
+            def get(typ):
                 q = urllib.parse.urlencode({"league": self.league, "type": typ})
                 try:
-                    d = cached(f"ninja_{slug}_{typ}", f"{NINJA}?{q}", self.REFRESH - 60)
+                    return cached(f"ninja_{slug}_{typ}", f"{NINJA}?{q}", self.REFRESH - 60)
+                except TradeError:
+                    return None
+            with ThreadPoolExecutor(5) as pool:
+                loaded = list(pool.map(get, self.TYPES))
+            for d in loaded:
+                try:
                     core = d["core"]
                     ex = 1.0 if core["primary"] == "exalted" else core["rates"]["exalted"]
                     for l in d["lines"]:
@@ -526,6 +594,15 @@ class Prices:
             self.thin, self.units = thin, units
             # Teilausfall: in 2 Minuten erneut versuchen statt erst nach einer halben Stunde.
             self.loaded = time.time() if ok == len(self.TYPES) else time.time() - self.REFRESH + 120
+
+    def ready(self, wait):
+        """Fällige Kurse im Hintergrund laden. Gewartet wird nur, solange es noch gar keine gibt, höchstens wait Sekunden."""
+        if time.time() - self.loaded >= self.REFRESH:
+            job = threading.Thread(target=self.refresh, daemon=True)
+            job.start()
+            if len(self.data) < 2:
+                job.join(wait)
+        return len(self.data) > 1
 
     def lookup(self, name):
         """-> (id, Preis in Exalted oder None)"""

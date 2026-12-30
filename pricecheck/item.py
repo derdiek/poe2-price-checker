@@ -292,7 +292,7 @@ class Parser:
                     i += n
                     break
             else:
-                if certain:
+                if certain and not re.match(r"^(?:Forged by|Geschmiedet) .*Aldur", lines[i]):       # Hinweis der Aldur-Runen, kein Modifier
                     it.unknown.append(lines[i])
                 i += 1
 

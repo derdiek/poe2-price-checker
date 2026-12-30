@@ -351,12 +351,19 @@ class App:
 
         def load():
             prices.refresh()
+            self.post(self._rates_loaded, prices)
             n = len(prices.data)
             text = (t("Bereit. {n} Kurse geladen um {time}.", n=n, time=f"{datetime.now():%H:%M}") if n > 1
                     else t("Bereit, aber poe.ninja liefert gerade keine Kurse."))
             self.post(lambda: self.set_status(text, n <= 1) if prices is self.prices else None)
         self.set_status(t("Lade Kurse …"))
         threading.Thread(target=load, daemon=True).start()
+
+    def _rates_loaded(self, prices):
+        """Ein schon gezeigtes Ergebnis mit den neuen Kursen umrechnen."""
+        entry = next((h for h in self.history if h["job"] == self.job), None)
+        if entry and entry["kind"] == "result" and entry["prices"] is prices and self.overlay.visible:
+            self.overlay.show_entry(entry)
 
     # ---------- Ablauf ----------
     def _hotkey(self, hwnd):
@@ -383,7 +390,7 @@ class App:
             prices = self.prices
             if not prices:
                 raise scan.ScanError(t("Kurse werden noch geladen."))
-            prices.refresh()
+            prices.ready(12)
             hits, local = scan.find_items(lines, prices.ids), scan.find_items(lines, prices.ids, self.parser.german.items)
             if len(local) != len(hits):
                 self.german_game = len(local) > len(hits)
@@ -433,7 +440,8 @@ class App:
     def search(self):
         self.counter += 1
         self.job = self.counter
-        entry = {"item": self.item, "kind": "busy", "data": t("Suche …"), "prices": self.prices, "job": self.job}
+        entry = {"item": self.item, "kind": "busy", "data": t("Suche …"), "prices": self.prices, "job": self.job,
+                 "start": time.monotonic()}
         self.history = [entry] + [h for h in self.history if h["item"].raw != self.item.raw][:HISTORY]
         self.overlay.show_entry(entry)
         opts = {k: self.cfg[k] for k in ("status", "base_only")}
@@ -446,8 +454,10 @@ class App:
         def done(kind, data):
             self.post(self._update, entry, kind, data)
         try:
-            prices.refresh()
-            if not item.category and not item.gem_level:
+            # Ausrüstung braucht die Kurse nur zum Umrechnen, die Suche soll nicht an poe.ninja hängen.
+            gear = item.category or item.gem_level
+            prices.ready(2 if gear else 12)
+            if not gear:
                 cid, value = prices.lookup(item.base)
                 if value:
                     done("currency", value)
@@ -512,6 +522,9 @@ class App:
     def _tick(self):
         """Countdown einer Sperre. Danach wird das angezeigte Item automatisch erneut gesucht."""
         self.root.after(1000, self._tick)
+        now = next((h for h in self.history if h["job"] == self.job and h["kind"] == "busy"), None)
+        if now and time.monotonic() - now["start"] > 6 and self.overlay.visible:
+            self.overlay.info.config(text=t("{what} Dauert schon {n} s.", what=now["data"], n=int(time.monotonic() - now["start"])))
         self.show_quota()
         if not self.locked_until:
             return

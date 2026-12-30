@@ -9,6 +9,7 @@ EN = {
     "Noch etwa {n} Prüfungen frei, danach Pause ({t}).": "About {n} checks left, then a break ({t}).",
     "Noch etwa {n} Prüfungen frei.": "About {n} checks left.",
     "Keine Prüfung mehr frei, weiter in {t}.": "No checks left, continues in {t}.",
+    "{what} Dauert schon {n} s.": "{what} {n} s so far.",
     "Preisfenster schließen": "Close price window",
     "Nach Zeit": "After a time",
     "Beim Loslassen von {key}": "When releasing {key}",
