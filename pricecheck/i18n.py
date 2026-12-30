@@ -108,8 +108,8 @@ EN = {
     "Belohnungen im Bild": "Rewards on screen", "Preisliste": "Price list",
     "Punkt = Sicherheit: grün hoch, gelb mittel, rot niedrig. Ausrüstung und Uniques haben hier keinen Kurs.":
         "Dot = confidence: green high, yellow medium, red low. Gear and uniques have no rate here.",
-    "Keine bekannten Belohnungen erkannt. Die Liste muss offen und lesbar sein.":
-        "No known rewards recognised. The list must be open and readable.",
+    "Das Spiel hat kein Item kopiert, und im Bild stehen keine bekannten Belohnungen. Maus ruhig auf dem Item lassen und noch einmal drücken.": "The game did not copy an item and there are no known rewards on screen. Keep the mouse still on the item and press again.",
+    "Nichts erkannt": "Nothing recognised",
     "{n} Einträge, die 20 teuersten. Tippen zum Eingrenzen.": "{n} entries, showing the 20 most expensive. Type to filter.",
     "{n} Einträge.": "{n} entries.",
     "Die Windows-Texterkennung antwortet nicht.": "Windows text recognition is not responding.",

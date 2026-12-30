@@ -373,27 +373,26 @@ class App:
         """Läuft im Hotkey-Thread."""
         rect, cur = win.window_rect(hwnd), win.cursor()
         # Kopiert das Spiel nicht gleich, schon parallel die Belohnungen im Bild lesen. Kommt doch ein Item, zählt das.
-        decided, is_item = threading.Event(), threading.Event()
-        text = win.copy_item(on_slow=lambda: self._start_scan(hwnd, decided, is_item))
+        decided, is_item, rewards = (threading.Event() for _ in range(3))
+        text = win.copy_item(on_slow=lambda: self._start_scan(hwnd, decided, is_item, rewards), stop=rewards,
+                             log=self.client.limiter.log if self.client else lambda s: None)
         if text:
             is_item.set()
             self.post(self.check_text, text, (rect, cur, hwnd))
         decided.set()
 
-    def _start_scan(self, hwnd, decided, is_item):
+    def _start_scan(self, hwnd, decided, is_item, rewards):
         """Läuft im Hotkey-Thread: erst eigene Fenster ausblenden, dann Bildschirm lesen."""
         rect, cur = win.window_rect(hwnd), win.cursor()
         gone = threading.Event()
         self.post(lambda: (self._close(), self.root.update_idletasks(), gone.set()))
-        threading.Thread(target=self._scan, args=(hwnd, rect, cur, gone, decided, is_item), daemon=True).start()
+        threading.Thread(target=self._scan, args=(hwnd, rect, cur, gone, decided, is_item, rewards), daemon=True).start()
 
-    def _scan(self, hwnd, rect, cur, gone, decided=None, is_item=None):
+    def _scan(self, hwnd, rect, cur, gone, decided=None, is_item=None, rewards=None):
         gone.wait(1)
         time.sleep(0.06)
         try:
             lines = self.ocr.read(*rect)
-            if decided and decided.wait(2) and is_item.is_set():
-                return
             prices = self.prices
             if not prices:
                 raise scan.ScanError(t("Kurse werden noch geladen."))
@@ -401,11 +400,15 @@ class App:
             gem = None
             if isinstance(lines, scan.Lines):
                 gem = scan.hovered_gem(lines, (cur[0] - rect[0], cur[1] - rect[1]), gems, self.parser.german.items)
+            hits, local = (scan.find_items(lines, prices.ids, g, gems) for g in (None, self.parser.german.items))
+            if rewards and (local or gem):
+                rewards.set()                       # Belohnungen gefunden: nicht länger auf ein Item warten
+            if decided and decided.wait(3) and is_item.is_set():
+                return
             if gem and gem[1]:                      # Fenster der Gemme ist offen: genau sie mit diesem Level suchen
                 self.post(self.check_gem, *gem, (rect, cur, hwnd))
                 return
             prices.ready(12)
-            hits, local = (scan.find_items(lines, prices.ids, g, gems) for g in (None, self.parser.german.items))
             if len(local) != len(hits):
                 self.german_game = len(local) > len(hits)
             found = [(n, q, prices.lookup(n)[1] or (prices.last(n) or (0, None))[1]) for n, q in local]
@@ -1392,13 +1395,13 @@ class PriceList(Movable):
         if not self.visible:
             self.fade(1 if win.modifier_down(self.app.cfg["hotkey"]) else FADED)
         self.search.pack_forget()
-        self.title.config(text=t("Belohnungen im Bild"))
         rows = (found or [])[:25]                   # gleiche Reihenfolge wie auf dem Bildschirm
+        self.title.config(text=t("Belohnungen im Bild") if rows or error else t("Nichts erkannt"))
         self._fill(rows, prices, mark_best=True)
         self.show_more()
         self.info.config(text=error or note or (
             t("Punkt = Sicherheit: grün hoch, gelb mittel, rot niedrig. Ausrüstung und Uniques haben hier keinen Kurs.") if rows
-            else t("Keine bekannten Belohnungen erkannt. Die Liste muss offen und lesbar sein.")))
+            else t("Das Spiel hat kein Item kopiert, und im Bild stehen keine bekannten Belohnungen. Maus ruhig auf dem Item lassen und noch einmal drücken.")))
         self._show(cx + 40, cy - 60, rect)
         if win.foreground() != self.game:
             win.focus(self.game)
