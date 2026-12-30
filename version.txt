@@ -1,0 +1,3 @@
+VSVersionInfo(ffi=FixedFileInfo(filevers=(0,9,16,0), prodvers=(0,9,16,0)), kids=[
+  StringFileInfo([StringTable('040704B0', [StringStruct('FileDescription','PoE2 Price Checker'), StringStruct('ProductName','PoE2 Price Checker'),
+    StringStruct('FileVersion','0.9.16'), StringStruct('ProductVersion','0.9.16')])]), VarFileInfo([VarStruct('Translation',[1031,1200])])])

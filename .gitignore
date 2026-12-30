@@ -1,0 +1,7 @@
+cache/
+config.json
+__pycache__/
+build/
+dist/
+limit.json
+limit.log

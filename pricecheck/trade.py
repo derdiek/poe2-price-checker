@@ -1,0 +1,657 @@
+"""Anfragen an die PoE2-Trade-Seite und poe.ninja, inklusive Ratenlimit und Suchstrategie."""
+import json
+import re
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import compare
+from .i18n import decimal, t as tr
+from .paths import DATA
+
+BASE = "https://www.pathofexile.com"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) poe2-pricecheck/1.0"
+NINJA = "https://poe.ninja/poe2/api/economy/exchange/current/overview"
+CACHE = DATA / "cache"
+SEED = Path(__file__).with_name("seed")
+MANY = 60            # ab so vielen Treffern lohnt eine strengere Suche
+ENOUGH = 3           # ab so vielen Treffern wird nicht weiter gelockert, jede Suche zählt gegen das Limit
+MEMO = 900           # so lange gilt eine Antwort der Trade-Seite, das Ergebnis ist dann als gespeichert gekennzeichnet
+SHARED = (28, 300)   # Suchen und Abrufe zusammen: gesperrt wurde einmal nach rund 32 in 5 min, ohne dass ein Einzellimit voll war
+MAX_WAIT = 65        # so lange wartet das Tool still; darüber gibt es eine Meldung
+
+
+class TradeError(Exception):
+    pass
+
+
+class RateLimited(TradeError):
+    """Limit der Trade-Seite erreicht; until ist der Zeitpunkt, ab dem es weitergeht."""
+
+    def __init__(self, seconds, server=True):
+        self.server = server                    # False: eigene Pause, damit der Server nicht sperrt
+        super().__init__(tr("Anfragelimit der Trade-Seite erreicht. Wieder frei in {t}.", t=fmt_wait(seconds)))
+        self.until = time.time() + seconds
+
+
+class TooComplex(TradeError):
+    """Ohne Anmeldung erlaubt die Trade-Seite nur Suchen bis zu einem bestimmten Umfang."""
+
+
+class RateLimiter:
+    """Hält die Grenzen ein, die der Server in seinen Antworten nennt.
+    Mit folder überstehen Zähler und Sperren einen Neustart, und jede Sperre landet in limit.log (ohne Item-Daten)."""
+    KEEP = 21600
+
+    def __init__(self, folder=None):
+        self.hits, self.rules = {}, {}
+        self.blocked = {}                       # Bereich -> [bis, vom Server?]
+        self.probe, self.last_probe = set(), 0  # Bereiche, in denen eine Anfrage trotz Sperre erlaubt ist
+        self.locked = set()                     # Bereiche, deren Ende noch ins Log soll
+        self.file = folder / "limit.json" if folder else None
+        self.logfile = folder / "limit.log" if folder else None
+        self._load()
+
+    def _load(self):
+        if not self.file:
+            return
+        try:
+            d, now = json.loads(self.file.read_text("utf8")), time.time()
+            hits = {p: sorted(float(t) for t in v if now - self.KEEP < t <= now) for p, v in d["hits"].items()}
+            rules = {p: [(int(a), int(b)) for a, b in v] for p, v in d["rules"].items()}
+            blocked = {p: [float(u), bool(s)] for p, (u, s) in d["blocked"].items() if now < u < now + self.KEEP}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return
+        self.hits, self.rules, self.blocked = hits, rules, blocked
+        self.locked = {p for p, (_, server) in blocked.items() if server}
+
+    def _save(self):
+        if self.file:
+            try:
+                tmp = self.file.with_suffix(".tmp")
+                tmp.write_text(json.dumps({"hits": self.hits, "rules": self.rules, "blocked": self.blocked}), "utf8")
+                tmp.replace(self.file)
+            except OSError:
+                pass
+
+    def log(self, text):
+        if self.logfile:
+            try:
+                if self.logfile.exists() and self.logfile.stat().st_size > 100_000:
+                    self.logfile.write_text(self.logfile.read_text("utf8")[-50_000:], "utf8")
+                with self.logfile.open("a", encoding="utf8") as f:
+                    f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {text}\n")
+            except (OSError, ValueError):
+                pass
+
+    def _own(self, policy):
+        now = time.time()
+        return ", ".join(f"{sum(now - t < period for t in self.hits.get(policy, []))}/{limit} in {period}s"
+                         for limit, period in self.rules.get(policy, ()))
+
+    def _block(self, policy, seconds, server):
+        """Nur verlängern, nie verkürzen."""
+        until = time.time() + seconds
+        if until > self.blocked.get(policy, [0])[0]:
+            self.blocked[policy] = [until, server]
+
+    def _wait(self, policy):
+        """-> (Sekunden, vom Server gesperrt?)"""
+        now = time.time()
+        until, server = self.blocked.get(policy, (0, False))
+        lock = self.locks()                     # eine Sperre des Servers gilt für Suchen und Abrufe gemeinsam
+        if lock and lock[0] > until:
+            until, server = lock
+        wait = until - now
+        own = self.hits.get(policy, [])
+        every = sorted(t for v in self.hits.values() for t in v)
+        for hits, limit, period in [(own, *r) for r in self.rules.get(policy, ())] + [(every, *SHARED)]:
+            recent = [t for t in hits if now - t < period]
+            if len(recent) >= limit:
+                pause = recent[len(recent) - limit] + period - now + 0.3
+                if pause > wait:
+                    wait, server = pause, False
+        return max(0, wait), server and wait > 0
+
+    def wait_time(self, policy):
+        return self._wait(policy)[0]
+
+    def left(self):
+        """-> (etwa noch mögliche Prüfungen, Sekunden bis danach wieder etwas frei wird).
+        Eine Prüfung sind mindestens eine Suche und ein Abruf. Kurze Fenster zählen nicht, die wartet das Tool still ab."""
+        now, hits = time.time(), {p: list(v) for p, v in list(self.hits.items())}
+        every = [t for v in hits.values() for t in v]
+        rows = [(hits.get(p, []), limit, period, 1) for p, r in list(self.rules.items()) for limit, period in r if period >= 300]
+        best = None
+        for times, limit, period, cost in rows + [(every, *SHARED, 2)]:
+            recent = [t for t in times if now - t < period]
+            row = (max(0, (limit - len(recent)) // cost), min(recent) + period - now if recent else 0)
+            if best is None or row[0] < best[0] or row[0] == best[0] and row[1] > best[1]:
+                best = row
+        return best
+
+    def locks(self):
+        """Laufende Sperre des Servers -> (bis, True) oder None"""
+        now = time.time()
+        ends = [u for u, server in self.blocked.values() if server and u > now]
+        return (max(ends), True) if ends else None
+
+    def allow_probe(self):
+        """Auf Wunsch des Nutzers trotz Sperre einmal anfragen, denn die Seite antwortet manchmal früher als angekündigt.
+        -> 0 oder Sekunden bis zum nächsten erlaubten Versuch"""
+        left = self.last_probe + 60 - time.time()
+        if left > 0:
+            return left
+        self.last_probe = time.time()
+        self.probe = {"search", *(p for p, (_, server) in self.blocked.items() if server)}
+        return 0
+
+    def acquire(self, policy):
+        w, server = self._wait(policy)
+        if policy in self.probe:
+            w = 0
+        if w > MAX_WAIT:
+            if not server:
+                self.log(f"{policy}: vorsorgliche Pause {w:.0f}s, eigene {self._own(policy)}")
+            raise RateLimited(w, server)
+        if w:
+            time.sleep(w)
+        self.hits.setdefault(policy, []).append(time.time())
+        self._save()
+
+    def update(self, policy, headers, status=200):
+        rules, now = [], time.time()
+        if policy in self.probe and status == 200:      # Seite antwortet: Sperre vorbei, ab jetzt zählt der Stand des Servers
+            self.blocked.pop(policy, None)
+            self.hits[policy] = [t for t in self.hits.get(policy, []) if now - t >= 300]
+        self.probe.discard(policy)
+        hits = self.hits.setdefault(policy, [])
+        seen, penalized = [], False
+        for name in filter(None, (headers.get("X-Rate-Limit-Rules") or "").split(",")):
+            limits = headers.get(f"X-Rate-Limit-{name.strip()}") or ""
+            states = headers.get(f"X-Rate-Limit-{name.strip()}-State") or ""
+            seen.append(f"{name.strip()} Regeln {limits} Stand {states}")
+            for lim, st in zip(limits.split(","), states.split(",")):
+                try:
+                    limit, period, _ = map(int, lim.split(":"))
+                    used, _, penalty = map(int, st.split(":"))
+                except ValueError:
+                    continue
+                rules.append((limit - 1 if limit > 5 else limit, period))     # Überziehen kostet bis zu 30 min Sperre
+                # Andere Tools teilen sich dieselbe IP: fehlende Treffer als "gerade eben" nachtragen.
+                own = sum(now - t < period for t in hits)
+                if used > own and period <= 300:
+                    hits.extend([now] * (used - own))
+                elif used >= limit and used > own:       # langes Fenster, von anderen Tools gefüllt
+                    self._block(policy, 300, False)
+                if penalty:
+                    penalized = True
+                    self._block(policy, penalty, True)
+        if rules:
+            self.rules[policy] = rules
+        hits.sort()
+        self.hits[policy] = [t for t in hits if now - t < self.KEEP]
+        if status == 429 or penalized:
+            self.locked.add(policy)
+            self.log(f"{policy}: SPERRE HTTP {status}, Retry-After {headers.get('Retry-After')}, {'; '.join(seen) or 'keine Regeln'}"
+                     f", eigene {self._own(policy)}")
+        elif policy in self.locked:
+            self.locked.discard(policy)
+            self.log(f"{policy}: wieder frei, HTTP {status}, {'; '.join(seen)}")
+        self._save()
+
+    def penalize(self, policy, seconds):
+        self._block(policy, seconds, True)
+        self._save()
+
+
+def fmt_wait(s):
+    return f"{int(s) + 1} s" if s < 90 else f"{round(s / 60)} min"
+
+
+def _open(url, body=None):
+    h = {"User-Agent": UA, "Accept": "application/json"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        h["Content-Type"] = "application/json"
+    with urllib.request.urlopen(urllib.request.Request(url, data, h), timeout=20) as r:
+        return json.load(r), r.headers
+
+
+def cached(name, url, max_age):
+    """Referenzdaten laden; bei Netzproblemen notfalls eine alte Kopie verwenden."""
+    CACHE.mkdir(exist_ok=True)
+    f = CACHE / f"{name}.json"
+    if f.exists() and time.time() - f.stat().st_mtime < max_age:
+        try:
+            return json.loads(f.read_text("utf8"))
+        except ValueError:
+            pass
+    try:
+        data, _ = _open(url)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data), "utf8")
+        tmp.replace(f)
+        return data
+    except Exception as e:
+        for old in (f, SEED / f.name):           # letzte Kopie, sonst die mitgelieferten Stammdaten
+            if old.exists():
+                return json.loads(old.read_text("utf8"))
+        raise TradeError(tr("Daten ({name}) konnten nicht geladen werden: {e}", name=name, e=e)) from e
+
+
+def reference(name):
+    return cached(name, f"{BASE}/api/trade2/data/{name}", 86400)
+
+
+def leagues():
+    return [l["id"] for l in cached("leagues", f"{BASE}/api/trade2/data/leagues", 21600)["result"]]
+
+
+class Client:
+    def __init__(self, league, limiter=None):
+        self.league = league
+        self.limiter = limiter or RateLimiter()
+        self.asked, self.oldest = 0, None       # je Prüfung: echte Anfragen, ältestes gespeichertes Ergebnis
+        self.lock = threading.Lock()
+        self.memo = {}
+
+    # ---------- HTTP ----------
+    def _request(self, policy, path, body=None):
+        self.limiter.acquire(policy)
+        self.asked += 1
+        try:
+            data, h = _open(BASE + path, body)
+            self.limiter.update(policy, h)
+            return data
+        except urllib.error.HTTPError as e:
+            self.limiter.update(policy, e.headers, e.code)
+            if e.code == 429:
+                try:
+                    w = int(e.headers.get("Retry-After"))
+                except (TypeError, ValueError):
+                    w = 60
+                self.limiter.penalize(policy, w)
+                raise RateLimited(self.limiter.wait_time(policy)) from e
+            try:
+                msg = json.load(e)["error"]["message"]
+            except Exception:
+                msg = e.reason
+            if "too complex" in msg:
+                raise TooComplex(tr("Zu viele Modifier für eine Suche ohne Anmeldung. Bitte einige abwählen.")) from e
+            raise TradeError(tr("Trade-Seite meldet Fehler {code}: {msg}", code=e.code, msg=msg)) from e
+        except (OSError, ValueError) as e:
+            self.limiter.probe.clear()
+            raise TradeError(tr("Trade-Seite nicht erreichbar: {e}", e=e)) from e
+
+    def _search(self, query):
+        key = json.dumps([self.league, query], sort_keys=True)
+        hit = self.memo.get(key)
+        if hit and time.time() - hit[0] < MEMO:
+            self.oldest = min(self.oldest or hit[0], hit[0])
+            return hit[1]
+        r = self._request("search", f"/api/trade2/search/poe2/{urllib.parse.quote(self.league)}",
+                          {"query": query, "sort": {"price": "asc"}})
+        self.memo[key] = (time.time(), r)
+        return r
+
+    @staticmethod
+    def _sample(ids, span=20):
+        """Zehn der günstigsten Angebote, damit ein Abruf reicht: die ersten lückenlos, Mitte und Ende bleiben erhalten."""
+        ids = ids[:span]
+        n = len(ids)
+        if n <= 10:
+            return ids
+        mid = n // 2
+        low = [0, 1, 2] + [2 + round((mid - 2) * k / 3) for k in (1, 2)]
+        return [ids[i] for i in low + [mid + round((n - 1 - mid) * k / 4) for k in range(5)]]
+
+    def _fetch(self, search, count=None):
+        key = "fetch:" + search["id"]
+        hit = self.memo.get(key)
+        if hit and time.time() - hit[0] < MEMO:
+            return hit[1]
+        out, ids = [], search["result"][:count] if count else self._sample(search["result"])
+        for i in range(0, len(ids), 10):
+            q = urllib.parse.urlencode({"query": search["id"], "realm": "poe2"})
+            r = self._request("fetch", f"/api/trade2/fetch/{','.join(ids[i:i + 10])}?{q}")
+            out += [x for x in r["result"] if x]
+        res = []
+        for x in out:
+            p = x["listing"].get("price")
+            if p and p.get("amount"):
+                it = x["item"]
+                res.append({"amount": p["amount"], "currency": p["currency"], "indexed": x["listing"].get("indexed", ""),
+                            "name": " ".join(filter(None, (it.get("name"), it.get("typeLine")))),
+                            "stack": it.get("stackSize") or 1, "ilvl": it.get("ilvl"), "corrupted": bool(it.get("corrupted")), "item": it})
+        self.memo[key] = (time.time(), res)
+        return res
+
+    # ---------- Suche ----------
+    def build_query(self, item, mods, need, discount, opts):
+        """mods: aktive Modifier, need: wie viele davon mindestens passen müssen."""
+        f_type, f_misc, equip = {}, {}, {}
+        q = {"status": {"option": opts.get("status", "securable")}, "stats": []}
+        if item.rarity == "Unique":
+            q["type"] = item.base
+            if item.name:
+                q["name"] = item.name
+            f_type["rarity"] = {"option": "unique"}
+        elif item.gem_level or not item.category:
+            q["type"] = item.base
+            if item.gem_level:
+                f_misc["gem_level"] = {"min": item.gem_level}
+                if item.gem_sockets > 2:
+                    f_misc["gem_sockets"] = {"min": item.gem_sockets}
+        else:
+            from .item import SEARCH_BY_BASE
+            by_base = opts.get("base_only") or item.rarity == "Normal" or item.category.startswith(SEARCH_BY_BASE)
+            if by_base:
+                q["type"] = item.base
+            else:
+                f_type["category"] = {"option": item.category}
+            f_type["rarity"] = {"option": "normal" if item.rarity == "Normal" else "nonunique"}
+            if item.rarity == "Normal" and item.ilvl >= 75:
+                f_type["ilvl"] = {"min": item.ilvl}
+        if not item.corrupted:
+            f_misc["corrupted"] = {"option": "false"}
+        if item.unidentified:
+            f_misc["identified"] = {"option": "false"}
+
+        stats = []
+        for m in mods:
+            b = m.manual if getattr(m, "manual", None) is not None else m.bound(discount)
+            rng = {} if b is None else ({"max": b} if m.lower_better else {"min": b})
+            if m.kind == "prop":
+                equip[m.prop] = rng
+            else:
+                stats.append([{"id": i, "value": rng} if rng else {"id": i} for i in m.ids])
+        if stats:
+            q["stats"].append({"type": "count", "value": {"min": need}, "filters": [x for s in stats for x in s]})
+        else:
+            q["stats"].append({"type": "and", "filters": []})
+        filters = {"trade_filters": {"filters": {"collapse": {"option": "true"}}}}
+        for name, f in (("type_filters", f_type), ("misc_filters", f_misc), ("equipment_filters", equip)):
+            if f:
+                filters[name] = {"filters": f}
+        q["filters"] = filters
+        return q
+
+    def plan(self, item):
+        """-> (Suchstufen von streng nach locker, Startstufe). Stufe: (Modifier, Mindesttreffer, Beschreibung)"""
+        act = [m for m in item.mods if m.enabled]
+        n = len([m for m in act if m.kind != "prop"])
+        steps = [(act, n, tr("alle gewählten Modifier"))]
+        major = [m for m in act if not m.minor]
+        nm = len([m for m in major if m.kind != "prop"])
+        if n - nm and nm:
+            steps.append((major, nm, tr("ohne Nebenwerte (Regeneration, Lichtradius usw.)")))
+        start = 0
+        for miss in (1, 2, 3):
+            if nm - miss >= max(1, nm / 2):
+                steps.append((major, nm - miss, tr("mindestens {a} von {b} wichtigen Modifiern", a=nm - miss, b=nm)))
+                if nm >= 5 and miss == 1:
+                    start = len(steps) - 1       # 5 oder 6 passende Modifier gibt es fast nie: eine Suche sparen
+        return steps, start
+
+    @staticmethod
+    def _cost(q):
+        """Umfang einer Suche, wie ihn die Trade-Seite berechnet (gemessen, ohne Anmeldung sind rund 100 erlaubt)."""
+        f = q["filters"]
+        return (50 + 5 * (len(q["stats"][0]["filters"]) + 1) + 10 * ("misc_filters" in f)
+                + 10 * len(f.get("equipment_filters", {}).get("filters", {})))
+
+    def _search_fitting(self, query):
+        """Zu umfangreiche Suchen schrittweise um Nebenfilter kürzen, die Modifier bleiben erhalten."""
+        q = json.loads(json.dumps(query))
+        f = q["filters"]
+        types = f.get("type_filters", {}).get("filters", {})
+        cuts = [lambda: f.pop("trade_filters", None)]                       # Zusammenfassen nach Verkäufer
+        if "category" in types:
+            cuts.append(lambda: types.pop("rarity", None))
+            cuts.append(lambda: f.pop("misc_filters", None))                # korrumpiert ja/nein
+        if self._cost(q) > 95:
+            cuts.pop(0)()
+        while True:
+            try:
+                return self._search(q)
+            except TooComplex:
+                if not cuts:
+                    raise
+                cuts.pop(0)()
+
+    def check(self, item, discount, opts, progress=lambda s: None):
+        with self.lock:
+            steps, i = self.plan(item)
+            if opts.get("exact"):
+                i = 0
+            best, tried = None, set()
+            self.asked, self.oldest = 0, None
+            while i not in tried and len(tried) < (3 if not best or not best[0]["total"] else 2):
+                mods, need, desc = steps[i]
+                tried.add(i)
+                wait = self.limiter.wait_time("search")
+                progress(tr("Warte {t} auf die Trade-Seite …", t=fmt_wait(wait)) if 2 < wait <= MAX_WAIT
+                         else tr("Suche: {desc} …", desc=desc))
+                try:
+                    r = self._search_fitting(self.build_query(item, mods, need, discount, opts))
+                except TradeError:
+                    if best and best[0]["total"]:
+                        break
+                    raise
+                if best is None or r["total"] >= ENOUGH or r["total"] > best[0]["total"]:
+                    best = (r, desc, i)
+                elif i < best[2]:
+                    break                        # strenger ergab zu wenig, das lockere Ergebnis bleibt
+                if r["total"] > MANY and i > 0 and len(tried) == 1:
+                    i = 0                        # sehr viele Treffer: gibt es auch genug mit allen Modifiern?
+                elif r["total"] < ENOUGH and i + 1 < len(steps):
+                    i = min(i + (1 if r["total"] else 2), len(steps) - 1)       # gar nichts: gleich zwei Stufen lockern
+                else:
+                    break
+            r, desc, level = best
+            progress(tr("Lade Angebote …"))
+            listings = self._fetch(r) if r["result"] else []
+            return {"total": r["total"], "span": min(20, len(r["result"])), "listings": listings, "desc": desc, "relaxed": level > 0,
+                    "missed": len([m for m in steps[level][0] if m.kind != "prop"]) - steps[level][1], "searches": len(tried),
+                    "saved": self.oldest if not self.asked else None,       # ohne neue Anfrage beantwortet
+                    "wanted": compare.snapshot(steps[level][0], discount),
+                    "url": f"{BASE}/trade2/search/poe2/{urllib.parse.quote(self.league)}/{urllib.parse.quote(r['id'])}"}
+
+
+    def market_price(self, name, prices):
+        """Mittlerer Angebotspreis in Exalted für ein Item ohne Kurs, None ohne Angebote."""
+        hit = prices.market.get(name)
+        if hit and time.time() - hit[0] < prices.REFRESH:
+            return hit[1]
+        with self.lock:
+            r = self._search({"status": {"option": "securable"}, "type": name, "stats": [{"type": "and", "filters": []}]})
+            found = self._fetch(r, 10) if r["result"] else []
+        # Bei Stapeln ist unklar, ob der Preis pro Stück gilt.
+        ex = [e for l in found if l["stack"] == 1 and (e := prices.to_ex(l["amount"], l["currency"])) is not None]
+        value = ex[len(ex) // 2] if ex else None
+        prices.market[name] = (time.time(), value)
+        return value
+
+
+class Prices:
+    """Kurse von poe.ninja, alles umgerechnet in Exalted Orbs."""
+    TYPES = ("Currency", "Fragments", "Runes", "Expedition", "SoulCores", "Delirium", "Breach", "Ritual", "Abyss",
+             "Essences", "UncutGems", "LineageSupportGems", "Idols", "Verisium", "Forgemarks")
+
+    REFRESH = 1800
+
+    def __init__(self, league, static):
+        self.league = league
+        self.ids = {e["text"]: e["id"] for g in static["result"] for e in g["entries"] if e["id"] != "sep"}
+        self.data = {"exalted": 1.0}
+        self.units = {}              # gehandelte Stückzahl laut poe.ninja
+        self.thin = set()            # kaum gehandelt, der Kurs ist Zufall
+        self.market = {}             # Marktpreise für Items ohne Kurs
+        self.loaded = 0.0
+        self.lock = threading.Lock()
+
+    def refresh(self):
+        """Alle Kurse laden, falls älter als 30 Minuten. Bei Ausfall bleiben die alten Kurse gültig."""
+        with self.lock:
+            if time.time() - self.loaded < self.REFRESH:
+                return
+            data, ids, ok, thin, units = {"exalted": 1.0}, {}, 0, set(), {}
+            slug = "".join(c if c.isalnum() else "_" for c in self.league)
+            for typ in self.TYPES:
+                q = urllib.parse.urlencode({"league": self.league, "type": typ})
+                try:
+                    d = cached(f"ninja_{slug}_{typ}", f"{NINJA}?{q}", self.REFRESH - 60)
+                    core = d["core"]
+                    ex = 1.0 if core["primary"] == "exalted" else core["rates"]["exalted"]
+                    for l in d["lines"]:
+                        if l.get("primaryValue"):
+                            data[l["id"]] = l["primaryValue"] * ex
+                            volume = l.get("volumePrimaryValue") or 0
+                            units[l["id"]] = volume / l["primaryValue"]
+                            if volume / l["primaryValue"] < 10 and volume * ex < 1000:
+                                thin.add(l["id"])
+                    data[core["primary"]] = ex
+                    ids.update({i["name"]: i["id"] for i in d.get("items", []) if i.get("name")})
+                    ok += 1
+                except (TradeError, KeyError, TypeError):
+                    continue
+            self.data = {**self.data, **data, "exalted": 1.0}
+            self.ids = {**ids, **self.ids}
+            self.thin, self.units = thin, units
+            # Teilausfall: in 2 Minuten erneut versuchen statt erst nach einer halben Stunde.
+            self.loaded = time.time() if ok == len(self.TYPES) else time.time() - self.REFRESH + 120
+
+    def lookup(self, name):
+        """-> (id, Preis in Exalted oder None)"""
+        cid = self.ids.get(name)
+        return cid, self.data.get(cid)
+
+    def is_thin(self, name):
+        return self.ids.get(name) in self.thin
+
+    def confidence(self, name):
+        """Wie verlässlich ist der Kurs? 3 hoch, 2 mittel, 1 niedrig."""
+        cid = self.ids.get(name)
+        if cid == "exalted":
+            return 3                 # Recheneinheit
+        if cid not in self.data:
+            return 1                 # Marktangebote statt Kurs
+        if cid in self.thin:
+            return 1
+        return 3 if self.units.get(cid, 0) >= 100 else 2
+
+    def similar(self, name):
+        """Verlässlicher Kurs des nächsten Levels: ("Level 18", Preis) oder None."""
+        m = re.search(r"\((Level|Tier) (\d+)\)$", name)
+        if not m:
+            return None
+        best = None
+        for n, cid in self.ids.items():
+            k = re.search(r"\((?:Level|Tier) (\d+)\)$", n)
+            if k and n[:k.start()] == name[:m.start()] and n != name and cid in self.data and cid not in self.thin:
+                dist = abs(int(k[1]) - int(m[2]))
+                if best is None or dist < best[0]:
+                    best = (dist, f"{m[1]} {k[1]}", self.data[cid])
+        return best and best[1:]
+
+    def to_ex(self, amount, currency):
+        r = self.data.get(currency)
+        return amount * r if r else None
+
+
+def stack_size(raw):
+    m = re.search(r"^Stack Size: ([\d.,]+)", raw, re.M)
+    return int(re.sub(r"\D", "", m[1])) if m else 1
+
+
+SHORT = {"exalted": "ex", "divine": "div", "chaos": "chaos", "annul": "annul", "mirror": "mirror"}
+
+
+def _fmt(v):
+    return decimal(f"{v:.0f}" if v >= 100 else f"{v:.3g}")
+
+
+def fmt_price(amount, currency):
+    return f"{_fmt(amount)} {SHORT.get(currency, currency)}"
+
+
+def fmt_ex(v, prices):
+    """Exalted-Wert lesbar machen: ab einem Divine in Divine."""
+    div = prices.data.get("divine")
+    return f"{_fmt(v / div)} div" if div and v >= div else f"{_fmt(v)} ex"
+
+
+STALE = 3 * 86400        # so lange unverkauft: der Preis ist vermutlich zu hoch
+
+
+def age_seconds(listing):
+    try:
+        t = datetime.fromisoformat(listing["indexed"].replace("Z", "+00:00"))
+        return (datetime.now(timezone.utc) - t).total_seconds()
+    except (ValueError, TypeError, KeyError):
+        return 0
+
+
+def is_stale(listing):
+    return age_seconds(listing) >= STALE
+
+
+def summarize(listings, prices):
+    """Mindestpreis, Spanne und Mitte. Die Liste kommt bereits nach Preis sortiert vom Server.
+
+    Die Mitte zählt nur Angebote der letzten Tage, sofern es mindestens drei davon gibt: was lange
+    unverkauft liegt, ist vermutlich zu teuer.
+    """
+    if not listings:
+        return None
+
+    def ex(l):
+        return prices.to_ex(l["amount"], l["currency"])
+    fresh = [l for l in listings if not is_stale(l)]
+    pool = fresh if len(fresh) >= 3 else listings
+    mid = pool[len(pool) // 2]
+    known = sorted(e for e in map(ex, listings) if e is not None)
+    return {"min": listings[0], "max": listings[-1], "mid": mid, "count": len(listings),
+            "min_ex": ex(listings[0]), "max_ex": ex(listings[-1]), "mid_ex": ex(mid),
+            "stale": len(listings) - len(fresh), "fresh_only": pool is fresh and len(fresh) < len(listings),
+            "min_stale": is_stale(listings[0]),
+            # einzelnes Lockangebot weit unter den nächsten Preisen
+            "warn": len(known) >= 5 and known[0] < known[2] * 0.5}
+
+
+def verdict(summary, relaxed, limit):
+    """-> "scrap", "maybe_scrap", "keep" oder None (kein Kurs). Maßstab ist die Mitte, nicht das evtl. gelockte Minimum."""
+    value = summary and summary["mid_ex"]
+    if value is None:
+        return None
+    if value >= limit:
+        return "keep"
+    # Gelockerte Suche: die Vergleichsitems sind schwächer, das eigene könnte mehr wert sein.
+    return "maybe_scrap" if relaxed else "scrap"
+
+
+def confidence(result, summary, prices):
+    """Sicherheit der Preisschätzung für ein Item: (3 hoch / 2 mittel / 1 niedrig, Gründe)."""
+    points, why = 3, []
+    total = result["total"]
+    if total < 5:
+        points, why = 1, [tr("nur {n} Treffer", n=total)]
+    elif total < 20:
+        points, why = 2, [tr("nur {n} Treffer", n=total)]
+    if result.get("missed"):
+        points -= 1 if result["missed"] == 1 else 2
+        why.append(tr("1 Modifier fehlt") if result["missed"] == 1 else tr("{n} Modifier fehlen", n=result["missed"]))
+    ex = sorted(e for l in result["listings"] if (e := prices.to_ex(l["amount"], l["currency"])) is not None)
+    if len(ex) >= 4 and ex[len(ex) * 3 // 4] > 4 * ex[len(ex) // 4]:
+        points -= 1
+        why.append(tr("Preise streuen stark"))
+    if summary["stale"] * 2 > summary["count"]:
+        points -= 1
+        why.append(tr("meist alte Angebote"))
+    return max(1, points), why

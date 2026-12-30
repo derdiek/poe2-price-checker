@@ -1,0 +1,1250 @@
+"""Hauptfenster (Einstellungen) und Overlay (Ergebnis)."""
+import json
+import queue
+import threading
+import time
+import tkinter as tk
+import webbrowser
+from datetime import datetime
+from tkinter import ttk
+
+from . import compare as cmp, i18n, scan, trade, win
+from .i18n import decimal, t
+from .item import PROP_LABEL, ParseError, Parser
+from .paths import DATA
+
+CONFIG = DATA / "config.json"
+DEFAULTS = {"league": "", "hotkey": "Alt+E", "discount": 10, "status": "securable", "base_only": False,
+            "scrap_below": 1.0, "hide_after": 3.0, "language": "", "positions": {}, "config_version": 2}
+STATUS = {"Sofortkauf": "securable", "Sofortkauf + Handel": "available", "Alle (auch offline)": "any"}
+DISCOUNTS = (0, 5, 10, 15, 20, 25, 30, 40, 50)
+
+BG, PANEL, LINE = "#15130f", "#1f1c16", "#3a3428"
+TEXT, DIM, GOLD, WARN = "#e6dfd0", "#978d79", "#d8b36a", "#e0885a"
+SCRAP, GREEN = "#e5645a", "#7fd67f"
+VERDICT = {"scrap": ("VERSCHROTTEN", SCRAP), "maybe_scrap": ("EHER VERSCHROTTEN", WARN), "keep": ("ABWÄGEN", GREEN)}
+SURE = {3: ("hoch", GREEN), 2: ("mittel", "#f2dc4e"), 1: ("niedrig", SCRAP)}
+RARITY = {"Normal": "#d0d0d0", "Magic": "#8f8fff", "Rare": "#ffff77", "Unique": "#d9793a", "Gem": "#1ba29b"}
+FONT = "Segoe UI"
+WIDTH = 500
+HISTORY = 10
+FEW = 3             # ab so wenigen freien Prüfungen warnt das Preisfenster
+FADED = 0.75        # Deckkraft, solange die Maus nicht im Fenster ist
+
+
+
+def load_config():
+    cfg = dict(DEFAULTS)
+    try:
+        saved = json.loads(CONFIG.read_text("utf8"))
+        cfg.update({k: v for k, v in saved.items() if k in DEFAULTS})
+        # Bis 0.9.6 war Alt+D Standard. D ist bei WASD-Steuerung eine Lauftaste und schließt die Truhe.
+        if "config_version" not in saved and str(cfg["hotkey"]).replace(" ", "").lower() == "alt+d":
+            cfg["hotkey"] = DEFAULTS["hotkey"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        win.parse_hotkey(cfg["hotkey"])
+    except (ValueError, AttributeError):
+        cfg["hotkey"] = DEFAULTS["hotkey"]
+    pos = cfg["positions"] if isinstance(cfg["positions"], dict) else {}
+    cfg["positions"] = {k: v for k, v in pos.items()
+                        if isinstance(v, list) and len(v) == 2 and all(isinstance(n, int) for n in v)}
+    if not isinstance(cfg["scrap_below"], (int, float)) or not 0 <= cfg["scrap_below"] < 1e6:
+        cfg["scrap_below"] = DEFAULTS["scrap_below"]
+    if not isinstance(cfg["hide_after"], (int, float)) or not 0 <= cfg["hide_after"] <= 60:
+        cfg["hide_after"] = DEFAULTS["hide_after"]
+    if cfg["discount"] not in DISCOUNTS:
+        cfg["discount"] = DEFAULTS["discount"]
+    if cfg["status"] not in STATUS.values():
+        cfg["status"] = DEFAULTS["status"]
+    return cfg
+
+
+def age(listing):
+    s = trade.age_seconds(listing)
+    for n, unit in ((86400, "T"), (3600, "Std"), (60, "Min")):
+        if s >= n:
+            return f"{int(s // n)} {t(unit)}"
+    return t("neu")
+
+
+def clock(s):
+    return f"{int(s) // 60}:{int(s) % 60:02d}"
+
+
+def num(v):
+    return decimal(f"{v:.2f}".rstrip("0").rstrip("."))
+
+
+def compare(near, prices):
+    return " " + t("Zum Vergleich: {level} kostet {p}.", level=near[0], p=trade.fmt_ex(near[1], prices)) if near else ""
+
+
+class App:
+    def __init__(self, hotkeys=True):
+        self.cfg = load_config()
+        i18n.set_language(self.cfg["language"])
+        self.q = queue.Queue()
+        self.parser = self.client = self.prices = None
+        self.job = self.counter = 0     # job: angezeigte Prüfung
+        self.timer = None
+        self.item = None
+        self.history = []            # zuletzt geprüfte Items, neuestes zuerst
+        self.root = tk.Tk()
+        self.root.report_callback_exception = self._callback_error
+        self._style()
+        self._main_window()
+        self.overlay = Overlay(self)
+        self.prices_win = PriceList(self)
+        self.ocr = scan.Ocr()
+        self.hot = None
+        if hotkeys:
+            self.hot = win.HotkeyThread(self._hotkeys(), lambda: self.post(self._close),
+                                        lambda: self.overlay.visible or self.prices_win.visible, lambda m: self.post(self.set_status, m, True))
+            self.hot.start()
+        threading.Thread(target=self.ocr.start, daemon=True).start()
+        threading.Thread(target=self._startup, daemon=True).start()
+        self.root.after(30, self._pump)
+        self.locked_until = self.scan_no = 0
+        self.locked_by_server = True
+        self._tick()
+        self._watch()
+
+    def _hotkeys(self):
+        return [(self.cfg["hotkey"], self._hotkey)]
+
+    def _close(self):
+        self.overlay.hide()
+        self.prices_win.hide()
+
+    # ---------- Grundlagen ----------
+    def post(self, fn, *a):
+        self.q.put((fn, a))
+
+    def _pump(self):
+        try:
+            while True:
+                fn, a = self.q.get_nowait()
+                try:
+                    fn(*a)
+                except Exception as e:
+                    self.set_status(t("Interner Fehler: {e}", e=e), True)
+        except queue.Empty:
+            pass
+        self.root.after(30, self._pump)
+
+    def _callback_error(self, typ, exc, tb):
+        self.set_status(t("Interner Fehler: {e}", e=exc), True)
+
+    def save(self):
+        CONFIG.write_text(json.dumps(self.cfg, indent=2, ensure_ascii=False), "utf8")
+
+    def _style(self):
+        s = ttk.Style(self.root)
+        s.theme_use("clam")
+        s.configure("TCombobox", fieldbackground=PANEL, background=LINE, foreground=TEXT, arrowcolor=GOLD,
+                    bordercolor=LINE, lightcolor=PANEL, darkcolor=PANEL)
+        s.map("TCombobox", fieldbackground=[("readonly", PANEL)], foreground=[("readonly", TEXT)],
+              selectbackground=[("readonly", PANEL)], selectforeground=[("readonly", TEXT)])
+        for k, v in (("background", PANEL), ("foreground", TEXT), ("selectBackground", LINE), ("selectForeground", GOLD)):
+            self.root.option_add(f"*TCombobox*Listbox.{k}", v)
+
+    def _main_window(self, place=True):
+        r = self.root
+        r.title("PoE2 Price Checker")
+        r.configure(bg=BG, padx=18, pady=14)
+        r.resizable(False, False)
+        label(r, "PoE2 Price Checker", GOLD, 15, True).grid(row=0, column=0, columnspan=2, sticky="w")
+        self.hint = label(r, "", DIM)
+        self.hint.grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 10))
+        label(r, t("Liga")).grid(row=2, column=0, sticky="w", pady=3)
+        self.league = ttk.Combobox(r, state="readonly", width=30)
+        self.league.grid(row=2, column=1, sticky="ew", pady=3)
+        self.league.bind("<<ComboboxSelected>>", lambda e: self._league_changed())
+        label(r, t("Taste")).grid(row=3, column=0, sticky="w", padx=(0, 14), pady=3)
+        self.key = entry(r, 14)
+        self.key.insert(0, self.cfg["hotkey"])
+        self.key.grid(row=3, column=1, sticky="ew", pady=3)
+        for ev in ("<Return>", "<FocusOut>"):
+            self.key.bind(ev, lambda _: self._hotkey_changed())
+        label(r, t("Sprache")).grid(row=4, column=0, sticky="w", pady=3)
+        self.language = ttk.Combobox(r, state="readonly", width=30, values=list(i18n.LANGUAGES))
+        self.language.set(next(k for k, v in i18n.LANGUAGES.items() if v == i18n.lang))
+        self.language.grid(row=4, column=1, sticky="ew", pady=3)
+        self.language.bind("<<ComboboxSelected>>", lambda e: self._language_changed())
+        label(r, t("Verschrotten unter (ex)")).grid(row=5, column=0, sticky="w", padx=(0, 14), pady=3)
+        self.scrap = entry(r, 14)
+        self.scrap.insert(0, num(self.cfg["scrap_below"]))
+        self.scrap.grid(row=5, column=1, sticky="ew", pady=3)
+        for ev in ("<Return>", "<FocusOut>"):
+            self.scrap.bind(ev, lambda _: self._scrap_changed())
+        label(r, t("Schließen nach (Sek.)")).grid(row=6, column=0, sticky="w", padx=(0, 14), pady=3)
+        self.hide_after = entry(r, 14)
+        self.hide_after.insert(0, num(self.cfg["hide_after"]))
+        self.hide_after.grid(row=6, column=1, sticky="ew", pady=3)
+        for ev in ("<Return>", "<FocusOut>"):
+            self.hide_after.bind(ev, lambda _: self._hide_changed())
+        self.base_only = tk.BooleanVar(value=self.cfg["base_only"])
+        check(r, t("Nur exakt gleiche Basis vergleichen"), self.base_only, self._base_changed).grid(
+            row=7, column=0, columnspan=2, sticky="w", pady=(6, 2))
+        button(r, t("Item aus Zwischenablage prüfen"), self.from_clipboard).grid(
+            row=8, column=0, columnspan=2, sticky="ew", pady=(10, 4))
+        button(r, t("Letztes Ergebnis zeigen"), self.show_last).grid(
+            row=9, column=0, columnspan=2, sticky="ew", pady=(0, 4))
+        button(r, t("Preisliste öffnen"), lambda: self.prices_win.browse()).grid(
+            row=10, column=0, columnspan=2, sticky="ew", pady=(0, 8))
+        self.status = label(r, t("Lade Daten …"), DIM, wrap=330)
+        self.status.grid(row=11, column=0, columnspan=2, sticky="w")
+        self.quota = label(r, "", DIM, wrap=330)
+        self.quota.grid(row=12, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        r.protocol("WM_DELETE_WINDOW", self.quit)
+        p = self.cfg["positions"].get("main")
+        if place and p and win.on_screen(p[0] + 60, p[1] + 20):
+            r.geometry(f"+{p[0]}+{p[1]}")
+        self._hint()
+
+    def _hint(self):
+        self.hint.config(text=t("Im Spiel {key}: Maus auf dem Item oder im Remnant.\nEsc schließt die Anzeige.",
+                                key=self.cfg["hotkey"]))
+
+    def _language_changed(self):
+        """Fenster in der neuen Sprache neu aufbauen. Laufende Ergebnisse verfallen."""
+        code = i18n.LANGUAGES[self.language.get()]
+        if code == i18n.lang:
+            return
+        self._close()
+        i18n.set_language(code)
+        self.cfg["language"] = code
+        self.save()
+        self.history, self.job = [], 0
+        leagues = self.league["values"]
+        for w in self.root.winfo_children():
+            w.destroy()
+        self._main_window(place=False)
+        self.overlay, self.prices_win = Overlay(self), PriceList(self)
+        self.league["values"] = leagues
+        self.league.set(self.cfg["league"])
+        if self.prices:
+            self._refresh_prices()
+
+    def set_status(self, text, warn=False):
+        self.status.config(text=text, fg=WARN if warn else DIM)
+
+    def _scrap_changed(self):
+        try:
+            v = float(self.scrap.get().replace(",", "."))
+            if not 0 <= v < 1e6:
+                raise ValueError
+        except ValueError:
+            self.set_status(t("Bitte eine Zahl in Exalted eingeben, z. B. 1 oder 0,5. 0 schaltet die Empfehlung ab."), True)
+            return
+        if v != self.cfg["scrap_below"]:
+            self.cfg["scrap_below"] = v
+            self.save()
+            self.set_status(t("Verschrotten unter {v} ex.", v=num(v)) if v else t("Empfehlung abgeschaltet."))
+
+    def _hide_changed(self):
+        try:
+            v = float(self.hide_after.get().replace(",", "."))
+            if not 0 <= v <= 60:
+                raise ValueError
+        except ValueError:
+            self.set_status(t("Bitte Sekunden von 0 bis 60 eingeben. Bei 0 bleibt das Fenster offen."), True)
+            return
+        if v != self.cfg["hide_after"]:
+            self.cfg["hide_after"] = v
+            self.save()
+            self.set_status(t("Fenster schließt nach {v} s, außer die Maus ist darüber.", v=num(v)) if v
+                            else t("Fenster bleibt offen, bis du es schließt."))
+
+    def _base_changed(self):
+        self.cfg["base_only"] = self.base_only.get()
+        self.save()
+
+    def _hotkey_changed(self):
+        new = self.key.get().strip()
+        if new == self.cfg["hotkey"]:
+            return
+        try:
+            win.parse_hotkey(new)
+        except ValueError as e:
+            self.set_status(t("Hotkey ungültig: {e}. Beispiele: Alt+E, Ctrl+Shift+F, F4", e=e), True)
+            return
+        self.cfg["hotkey"] = new
+        self.save()
+        if self.hot:
+            self.hot.set_hotkeys(self._hotkeys())
+        self._hint()
+        self.set_status(t("Hotkey ist jetzt {key}.", key=new))
+
+    # ---------- Daten ----------
+    def _startup(self):
+        try:
+            leagues = trade.leagues()
+            parser = Parser(trade.reference("stats"), trade.reference("items"))
+            static = trade.reference("static")
+        except Exception as e:
+            self.post(self.set_status, t("Start fehlgeschlagen: {e}", e=e), True)
+            self.post(lambda: self.root.after(20000, lambda: threading.Thread(target=self._startup, daemon=True).start()))
+            return
+        self.post(self._ready, leagues, parser, static)
+
+    def _ready(self, leagues, parser, static):
+        self.parser, self.static = parser, static
+        self.league["values"] = leagues
+        if self.cfg["league"] not in leagues:
+            self.cfg["league"] = leagues[0]
+        self.league.set(self.cfg["league"])
+        self._league_changed()
+
+    def _league_changed(self):
+        self.cfg["league"] = self.league.get()
+        self.save()
+        limiter = self.client.limiter if self.client else trade.RateLimiter(DATA)
+        self.client = trade.Client(self.cfg["league"], limiter)         # Limits gelten pro IP, nicht pro Liga
+        if lock := limiter.locks():              # Sperre aus der letzten Sitzung
+            self.locked_until, self.locked_by_server = lock
+        self.prices = trade.Prices(self.cfg["league"], self.static)
+        self._refresh_prices()
+
+    def _refresh_prices(self):
+        """Beim Start, bei Ligawechsel und danach alle 30 Minuten im Hintergrund."""
+        if self.timer:
+            self.root.after_cancel(self.timer)
+        self.timer = self.root.after(trade.Prices.REFRESH * 1000 + 5000, self._refresh_prices)
+        prices = self.prices
+
+        def load():
+            prices.refresh()
+            n = len(prices.data)
+            text = (t("Bereit. {n} Kurse geladen um {time}.", n=n, time=f"{datetime.now():%H:%M}") if n > 1
+                    else t("Bereit, aber poe.ninja liefert gerade keine Kurse."))
+            self.post(lambda: self.set_status(text, n <= 1) if prices is self.prices else None)
+        self.set_status(t("Lade Kurse …"))
+        threading.Thread(target=load, daemon=True).start()
+
+    # ---------- Ablauf ----------
+    def _hotkey(self, hwnd):
+        """Läuft im Hotkey-Thread."""
+        rect, cur = win.window_rect(hwnd), win.cursor()
+        text = win.copy_item()
+        if text:
+            self.post(self.check_text, text, (rect, cur, hwnd))
+        else:                                       # kein Item unter der Maus: Belohnungen im Bild lesen
+            self._start_scan(hwnd)
+
+    def _start_scan(self, hwnd):
+        """Läuft im Hotkey-Thread: erst eigene Fenster ausblenden, dann Bildschirm lesen."""
+        rect, cur = win.window_rect(hwnd), win.cursor()
+        gone = threading.Event()
+        self.post(lambda: (self._close(), self.root.update_idletasks(), gone.set()))
+        threading.Thread(target=self._scan, args=(hwnd, rect, cur, gone), daemon=True).start()
+
+    def _scan(self, hwnd, rect, cur, gone):
+        gone.wait(1)
+        time.sleep(0.06)
+        try:
+            lines = self.ocr.read(*rect)
+            prices = self.prices
+            if not prices:
+                raise scan.ScanError(t("Kurse werden noch geladen."))
+            prices.refresh()
+            found = [(n, q, prices.lookup(n)[1]) for n, q in scan.find_items(lines, prices.ids)]
+            self.scan_no += 1
+            no, place = self.scan_no, (rect, cur, hwnd)
+            missing = list(dict.fromkeys(n for n, _, v in found if not v))[:3]      # je Item eine Suche, daher begrenzt
+            self.post(self.prices_win.show_scan, found, prices, place)
+            for name in missing:
+                try:
+                    value = self.client.market_price(name, prices)
+                except trade.TradeError:
+                    break
+                if value:
+                    found = [(n, q, value if n == name else v) for n, q, v in found]
+                    self.post(lambda f=found: self.prices_win.show_scan(f, prices, place)
+                              if no == self.scan_no and self.prices_win.visible else None)
+        except Exception as e:
+            self.post(self.set_status, t("Scan fehlgeschlagen: {e}", e=e), True)
+            self.post(self.prices_win.show_scan, None, self.prices, (rect, cur, hwnd), str(e))
+
+    def from_clipboard(self):
+        self.check_text(win.get_clipboard() or "", None)
+
+    def check_text(self, text, place):
+        if not self.parser:
+            self.set_status(t("Daten werden noch geladen, bitte gleich noch einmal."), True)
+            return
+        try:
+            self.item = self.parser.parse(text)
+        except ParseError as e:
+            self.set_status(str(e), True)
+            return
+        if place:
+            self.prices_win.hide()
+        self.overlay.show_item(self.item, place)
+        self.search()
+
+    def search(self):
+        self.counter += 1
+        self.job = self.counter
+        entry = {"item": self.item, "kind": "busy", "data": t("Suche …"), "prices": self.prices, "job": self.job}
+        self.history = [entry] + [h for h in self.history if h["item"].raw != self.item.raw][:HISTORY]
+        self.overlay.show_entry(entry)
+        opts = {k: self.cfg[k] for k in ("status", "base_only")}
+        threading.Thread(target=self._work, daemon=True, args=(entry, self.cfg["discount"] / 100, opts, self.client)).start()
+
+    def _work(self, entry, discount, opts, client):
+        """Läuft auch weiter, wenn inzwischen das nächste Item geprüft wird. Das Ergebnis landet dann in der Liste."""
+        item, prices = entry["item"], entry["prices"]
+
+        def done(kind, data):
+            self.post(self._update, entry, kind, data)
+        try:
+            prices.refresh()
+            if not item.category and not item.gem_level:
+                cid, value = prices.lookup(item.base)
+                if value:
+                    done("currency", value)
+                    return
+                r = client.check(item, discount, opts, lambda s: done("busy", s))
+                if cid and not r["listings"]:
+                    near = prices.similar(item.base)
+                    raise trade.TradeError(t("Weder Kurs noch Marktangebote gefunden.") + compare(near, prices))
+                done("result", r)
+                return
+            done("result", client.check(item, discount, opts, lambda s: done("busy", s)))
+        except trade.RateLimited as e:
+            done("limit", e)
+        except trade.TradeError as e:
+            done("error", str(e))
+        except Exception as e:
+            done("error", t("Unerwarteter Fehler: {e}", e=f"{type(e).__name__}: {e}"))
+
+    def _update(self, entry, kind, data):
+        entry["kind"], entry["data"] = kind, data
+        if kind == "limit":
+            if data.until > self.locked_until:
+                self.locked_until, self.locked_by_server = data.until, data.server
+        elif kind != "busy" and not self.locked_until and (lock := self.client.limiter.locks()):
+            self.locked_until, self.locked_by_server = lock         # Versuch ohne Antwort: Sperre gilt weiter
+        elif kind == "result" and not self.locked_until and self.status.cget("fg") == WARN:
+            self.set_status(t("Bereit, die Trade-Seite ist wieder frei."))
+        if not any(h is entry for h in self.history):
+            return                                  # Sprache gewechselt oder Liste geleert
+        if entry["job"] == self.job:
+            self.overlay.since = None               # Zeit zählt ab dem neuen Stand
+            self.overlay.show_entry(entry)
+            self.show_quota()
+        elif kind != "busy":
+            self.overlay.show_history()
+
+    def retry(self):
+        """Knopf bei einer Sperre: ein Versuch vor Ablauf der angekündigten Zeit."""
+        left = self.client.limiter.allow_probe()
+        if left:
+            self.overlay.info.config(text=t("Nächster Versuch in {t} möglich.", t=clock(left + 1)), fg=WARN)
+            return
+        self.locked_until = 0
+        self.search()
+
+    def show_quota(self):
+        """Wie viele Prüfungen noch gehen. Im Preisfenster nur, wenn eine Pause bevorsteht."""
+        if not self.client:
+            return                                  # Start: Daten werden noch geladen
+        n, pause = self.client.limiter.left()
+        if self.locked_until or self.client.limiter.locks():
+            text = ""
+        elif n:
+            text = (t("Noch etwa 1 Prüfung frei, danach Pause ({t}).", t=clock(pause + 1)) if n == 1 else
+                    t("Noch etwa {n} Prüfungen frei, danach Pause ({t}).", n=n, t=clock(pause + 1)) if n <= FEW else
+                    t("Noch etwa {n} Prüfungen frei.", n=n))
+        else:
+            text = t("Keine Prüfung mehr frei, weiter in {t}.", t=clock(pause + 1))
+        self.quota.config(text=text, fg=WARN if n <= FEW else DIM)
+        self.overlay.show_quota(text if n <= FEW else "")
+
+    def _tick(self):
+        """Countdown einer Sperre. Danach wird das angezeigte Item automatisch erneut gesucht."""
+        self.root.after(1000, self._tick)
+        self.show_quota()
+        if not self.locked_until:
+            return
+        left = self.locked_until - time.time()
+        shown = next((h for h in self.history if h["job"] == self.job and h["kind"] == "limit"), None)
+        if left > 0:
+            self.set_status((t("Trade-Seite gesperrt, frei in {t}. Kurse und Scan gehen weiter.", t=clock(left)) if self.locked_by_server
+                             else t("Vorsorgliche Pause, weiter in {t}. Kurse und Scan gehen weiter.", t=clock(left))), True)
+            if shown:
+                self.overlay.update_limit(left)
+            return
+        self.locked_until = 0
+        self.set_status(t("Bereit, die Trade-Seite ist wieder frei."))
+        if shown and self.overlay.visible:
+            self.search()
+
+    def _watch(self):
+        """Ohne Maus darüber und ohne gehaltene Zusatztaste (Alt bei Alt+E): halbtransparent und nach kurzer Zeit schließen."""
+        self.root.after(60, self._watch)
+        after, now = self.cfg["hide_after"], time.monotonic()
+        held = win.modifier_down(self.cfg["hotkey"])
+        for w in (self.overlay, self.prices_win):
+            if not w.visible:
+                continue
+            busy = held or w.in_use() or w.hovered() or win.mouse_down() and w.alpha == 1
+            w.fade(1 if busy else FADED)
+            if busy or not after or w.loading():
+                w.since = None
+            elif w.since is None:
+                w.since = now
+            elif now - w.since >= after:
+                w.hide()
+
+    def menu_open(self):
+        return bool(self.root.tk.call("grab", "current"))
+
+    def typing(self, w):
+        """Schreibmarke steht in einem Feld dieses Fensters, und es ist im Vordergrund."""
+        if win.foreground() != win.toplevel_hwnd(w.winfo_id()):
+            return False
+        try:
+            f = self.root.focus_get()
+            return f is not None and f.winfo_class() == "Entry" and f.winfo_toplevel() == w      # nicht TCombobox
+        except KeyError:                            # Fokus in der Liste eines Auswahlmenüs
+            return True
+
+    def recall(self, entry):
+        """Früheres Ergebnis aus der Liste wieder anzeigen."""
+        self.item, self.job = entry["item"], entry["job"]
+        self.overlay.show_item(self.item, None, keep=True)
+        if entry["kind"] == "limit" and entry["data"].until <= time.time():
+            self.search()
+        else:
+            self.overlay.show_entry(entry)
+
+    def show_last(self):
+        """Ausgeblendetes Ergebnis wieder zeigen, samt Liste der zuletzt geprüften Items."""
+        entry = next((h for h in self.history if h["job"] == self.job), None)
+        if not entry:
+            self.set_status(t("Noch kein Item geprüft."))
+            return
+        self.item = entry["item"]
+        self.overlay.show_item(self.item, None)
+        self.overlay.show_entry(entry)
+
+    def clear_history(self):
+        self.history = self.history[:1]
+        self.overlay.show_history()
+
+    def quit(self):
+        r = self.root
+        if r.state() == "normal":
+            self.cfg["positions"]["main"] = [r.winfo_x(), r.winfo_y()]
+            self.save()
+        r.destroy()
+
+    def run(self):
+        self.root.mainloop()
+        if self.hot:
+            self.hot.running = False
+            self.hot.join(1)
+        self.ocr.stop()
+
+
+def label(parent, text="", fg=TEXT, size=10, bold=False, wrap=0, **k):
+    return tk.Label(parent, text=text, fg=fg, bg=k.pop("bg", parent["bg"]), font=(FONT, size, "bold" if bold else "normal"),
+                    justify="left", anchor="w", wraplength=wrap, **k)
+
+
+def entry(parent, width):
+    return tk.Entry(parent, width=width, bg=PANEL, fg=TEXT, insertbackground=GOLD, relief="flat", font=(FONT, 10),
+                    highlightthickness=1, highlightbackground=LINE, highlightcolor=GOLD, disabledbackground=BG)
+
+
+def button(parent, text, cmd):
+    return tk.Button(parent, text=text, command=cmd, bg=LINE, fg=GOLD, activebackground=GOLD, activeforeground=BG,
+                     relief="flat", bd=0, padx=12, pady=5, font=(FONT, 10), cursor="hand2")
+
+
+def check(parent, text, var, cmd=None, fg=TEXT):
+    return tk.Checkbutton(parent, text=text, variable=var, command=cmd, bg=parent["bg"], fg=fg, selectcolor=PANEL,
+                          activebackground=parent["bg"], activeforeground=GOLD, bd=0, highlightthickness=0,
+                          font=(FONT, 10), anchor="w", justify="left")
+
+
+class Movable:
+    """Fenster am Titel verschieben. Die Position wird gemerkt, Doppelklick stellt die Automatik wieder her."""
+    pos_key = ""
+    since = None                            # seit wann das Ergebnis ohne Maus darüber dasteht
+    alpha = 1
+
+    def fade(self, alpha):
+        if alpha != self.alpha:
+            self.alpha = alpha
+            self.win.attributes("-alpha", alpha)
+
+    def hovered(self):
+        x, y = win.cursor()
+        l, top, r, bottom = win.window_rect(win.toplevel_hwnd(self.win.winfo_id()))
+        return l <= x < r and top <= y < bottom
+
+    def loading(self):
+        return False
+
+    def movable(self, *widgets):
+        self._moved = False
+        for x in widgets:
+            x.config(cursor="fleur")
+            x.bind("<ButtonPress-1>", self._drag_start, add="+")
+            x.bind("<B1-Motion>", self._drag)
+            x.bind("<ButtonRelease-1>", self._drag_end)
+            x.bind("<Double-Button-1>", self._reset_pos)
+
+    def _drag_start(self, e):
+        self._moved = False
+        self._off = e.x_root - self.win.winfo_x(), e.y_root - self.win.winfo_y()
+
+    def _drag(self, e):
+        self._moved = True
+        self.win.geometry(f"+{e.x_root - self._off[0]}+{e.y_root - self._off[1]}")
+
+    def _drag_end(self, e):
+        if self._moved:
+            self._moved = False
+            self.app.cfg["positions"][self.pos_key] = [e.x_root - self._off[0], e.y_root - self._off[1]]
+            self.app.save()
+
+    def _reset_pos(self, e):
+        if self.app.cfg["positions"].pop(self.pos_key, None):
+            self.app.save()
+
+    def saved_pos(self):
+        p = self.app.cfg["positions"].get(self.pos_key)
+        return p if p and win.on_screen(p[0] + 60, p[1] + 20) else None      # Monitor könnte fehlen
+
+
+class Tooltip:
+    """Werte eines Angebots oder eines geprüften Items, neben dem Overlay. Nimmt nie den Fokus."""
+    WRAP = 300
+    MARK = {"ok": ("✓", GREEN), "low": ("↓", WARN), "missing": ("✕", SCRAP)}
+
+    def __init__(self, app, owner):
+        self.app, self.owner, self.timer, self.visible = app, owner, None, False
+        w = self.win = tk.Toplevel(app.root, bg=LINE)
+        w.withdraw()
+        w.overrideredirect(True)
+        w.attributes("-topmost", True, "-alpha", 0.98)
+        w.update_idletasks()
+        win.never_activate(win.toplevel_hwnd(w.winfo_id()))
+        self.body = tk.Frame(w, bg=BG, padx=12, pady=9)
+        self.body.pack(padx=1, pady=1)
+
+    def bind(self, widgets, fill):
+        for x in widgets:
+            x.bind("<Enter>", lambda e: self.show(e.widget, fill))
+            x.bind("<Leave>", lambda e: self._later())
+
+    def _later(self):
+        """Kurz warten, damit der Tooltip zwischen den Spalten einer Zeile nicht flackert."""
+        self._cancel()
+        self.timer = self.win.after(90, self.hide)
+
+    def _cancel(self):
+        if self.timer:
+            self.win.after_cancel(self.timer)
+            self.timer = None
+
+    def hide(self):
+        self._cancel()
+        if self.visible:
+            self.visible = False
+            self.win.withdraw()
+
+    def show(self, widget, fill):
+        self._cancel()
+        for c in self.body.winfo_children():
+            c.destroy()
+        fill(self)
+        self.win.update_idletasks()
+        w, h = self.win.winfo_reqwidth(), self.win.winfo_reqheight()
+        o = self.owner.win
+        ox, ow = o.winfo_x(), o.winfo_width()
+        l, top, r, bottom = win.monitor_rect(ox + ow // 2, widget.winfo_rooty())
+        x = ox - w - 6 if ox - l > r - ox - ow else ox + ow + 6         # auf der Seite mit mehr Platz
+        x = max(l, min(x, r - w))
+        y = max(top + 4, min(widget.winfo_rooty() - 12, bottom - h - 4))
+        self.win.geometry(f"+{x}+{y}")
+        if not self.visible:
+            before = win.foreground()
+            self.visible = True
+            self.win.deiconify()
+            self.win.update_idletasks()
+            if before and win.foreground() != before:
+                win.focus(before)
+        self.win.lift()
+
+    # ---------- Inhalt ----------
+    def _head(self, title, color, bits):
+        label(self.body, title, color, 11, True, wrap=self.WRAP + 110).pack(anchor="w")
+        label(self.body, "  ·  ".join(filter(None, bits)), DIM, 9, wrap=self.WRAP + 110).pack(anchor="w")
+
+    def _grid(self):
+        g = tk.Frame(self.body, bg=BG)
+        g.pack(fill="x", pady=(7, 0))
+        g.columnconfigure(1, weight=1)
+        return g
+
+    def listing(self, l, wanted):
+        """Angebot im Vergleich mit dem eigenen Item."""
+        raw = l["item"]
+        rows, other = cmp.compare(wanted, raw, self.app.parser.stats)
+        level, quality = cmp.prop_text(raw, "Level"), cmp.prop_text(raw, "Quality")
+        self._head(raw.get("name") or raw.get("typeLine", ""), RARITY.get(raw.get("rarity"), GOLD), [
+            raw.get("typeLine") if raw.get("name") else "", f"ilvl {raw['ilvl']}" if raw.get("ilvl") else "",
+            f"Level {level}" if level else "", t("Qualität {q} %", q=quality.strip("+%")) if quality else "",
+            "Corrupted" if raw.get("corrupted") else "", trade.fmt_price(l["amount"], l["currency"])])
+        if rows:
+            ok = sum(r["state"] == "ok" for r in rows)
+            label(self.body, t("{a} von {b} gesuchten Werten passen", a=ok, b=len(rows)), GREEN if ok == len(rows) else GOLD,
+                  9, True).pack(anchor="w", pady=(6, 0))
+            g = self._grid()
+            for c, text in ((2, t("Angebot")), (3, t("Dein Item"))):
+                label(g, text, DIM, 8).grid(row=0, column=c, sticky="e", padx=(10, 0))
+            for i, r in enumerate(rows, 1):
+                mark, color = self.MARK[r["state"]]
+                text = t(r["text"]) if r["kind"] in ("prop", "pseudo") else r["text"].replace("\n", " / ")
+                label(g, mark, color, 9, True).grid(row=i, column=0, sticky="nw", padx=(0, 5))
+                label(g, text, DIM if r["state"] == "missing" else TEXT, 9, wrap=self.WRAP).grid(row=i, column=1, sticky="w")
+                value = t("fehlt") if r["state"] == "missing" else "" if r["value"] is None else num(r["value"])
+                label(g, value, color, 9, True).grid(row=i, column=2, sticky="ne", padx=(10, 0))
+                label(g, "" if r["own"] is None else num(r["own"]), DIM, 9).grid(row=i, column=3, sticky="ne", padx=(10, 0))
+        shown = {r["text"] for r in rows}
+        other = [f"{t(PROP_LABEL[k])}: {num(v)}" for k, v in cmp.properties(raw).items() if PROP_LABEL[k] not in shown] + other
+        if other:
+            label(self.body, t("Weitere Werte"), DIM, 8).pack(anchor="w", pady=(7, 0))
+            for text in other:
+                label(self.body, text.replace("\n", " / "), DIM, 9, wrap=self.WRAP + 110).pack(anchor="w")
+
+    def own(self, item):
+        """Eigenes, schon geprüftes Item."""
+        self._head(item.title, RARITY.get(item.rarity, GOLD), item_bits(item))
+        if not item.mods:
+            return
+        g = self._grid()
+        for i, m in enumerate(item.mods):
+            text = (f"{t(m.text)}: {num(m.value)}" if m.kind in ("prop", "pseudo") else m.text).replace("\n", " / ")
+            label(g, "●" if m.enabled else "", GOLD, 8).grid(row=i, column=0, sticky="nw", padx=(0, 5))
+            label(g, text, TEXT if m.enabled else DIM, 9, wrap=self.WRAP + 90).grid(row=i, column=1, sticky="w")
+        label(self.body, t("● = danach wird gesucht"), DIM, 8).pack(anchor="w", pady=(6, 0))
+
+
+def item_bits(item):
+    return [item.base if item.name and item.base != item.title else "", item.rarity,
+            f"ilvl {item.ilvl}" if item.ilvl else "", f"Level {item.gem_level}" if item.gem_level else "",
+            t("Qualität {q} %", q=item.quality) if item.quality else "", "Corrupted" if item.corrupted else "",
+            "Mirrored" if item.mirrored else "", t("nicht identifiziert") if item.unidentified else ""]
+
+
+class Overlay(Movable):
+    pos_key = "overlay"
+
+    def __init__(self, app):
+        self.app = app
+        self.visible = False
+        self.game = None
+        self.url = None
+        self.rows = []
+        w = self.win = tk.Toplevel(app.root, bg=GOLD)
+        w.withdraw()
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.bind("<Escape>", lambda e: self.hide())
+        w.bind("<Button-1>", self._click)
+        self.body = tk.Frame(w, bg=BG, padx=14, pady=10)
+        self.body.pack(fill="both", expand=True, padx=1, pady=1)
+
+        head = tk.Frame(self.body, bg=BG)
+        head.pack(fill="x")
+        close = label(head, "✕", DIM, 12, cursor="hand2")
+        close.pack(side="right", anchor="n")
+        close.bind("<ButtonRelease-1>", lambda e: self.hide())
+        self.title = label(head, "", GOLD, 14, True, wrap=WIDTH - 70)
+        self.title.pack(anchor="w")
+        self.sub = label(head, "", DIM, 9, wrap=WIDTH - 70)
+        self.sub.pack(anchor="w")
+        self.movable(head, self.title, self.sub)
+
+        price = tk.Frame(self.body, bg=PANEL, padx=12, pady=8)
+        price.pack(fill="x", pady=(8, 0))
+        self.verdict = label(price, "", GOLD, 13, True)
+        self.price = label(price, "", GOLD, 20, True, wrap=WIDTH - 60)
+        self.price.pack(anchor="w")
+        self.range = label(price, "", TEXT, 11, wrap=WIDTH - 60)
+        self.range.pack(anchor="w")
+        self.sure = label(price, "", DIM, 9, wrap=WIDTH - 60)
+        self.info = label(price, "", DIM, 9, wrap=WIDTH - 60)
+        self.info.pack(anchor="w")
+
+        self.list = tk.Frame(self.body, bg=BG)
+        self.list.pack(fill="x", pady=(8, 0))
+        self.mods = tk.Frame(self.body, bg=BG)
+        self.mods.pack(fill="x", pady=(8, 0))
+
+        self.hist = tk.Frame(self.body, bg=BG)
+        self.tip = Tooltip(app, self)
+        self.quota = label(self.body, "", WARN, 9, wrap=WIDTH - 40)
+
+        foot = self.foot = tk.Frame(self.body, bg=BG)
+        foot.pack(fill="x", pady=(10, 0))
+        label(foot, t("Abschlag"), DIM, 9).pack(side="left")
+        self.discount = ttk.Combobox(foot, state="readonly", width=5, values=[f"{d} %" for d in DISCOUNTS])
+        self.discount.set(f"{app.cfg['discount']} %")
+        self.discount.pack(side="left", padx=(5, 8))
+        self.discount.bind("<<ComboboxSelected>>", lambda e: self._discount_changed())
+        self.status = ttk.Combobox(foot, state="readonly", width=19, values=[t(k) for k in STATUS])
+        self.status.current(list(STATUS.values()).index(app.cfg["status"]))
+        self.status.pack(side="left")
+        self.status.bind("<<ComboboxSelected>>", lambda e: self._status_changed())
+        button(foot, t("Suchen"), self._search).pack(side="right")
+        self.web = button(foot, "Web", lambda: self.url and webbrowser.open(self.url))
+        self.web.pack(side="right", padx=6)
+
+    # ---------- Fenster ----------
+    def _click(self, e):
+        if e.widget.winfo_class() not in ("TCombobox", "Listbox"):
+            self.win.focus_force()
+        if isinstance(e.widget, tk.Entry):
+            e.widget.focus_set()
+
+    def hide(self):
+        if not self.visible:
+            return
+        self.visible = False
+        self.tip.hide()
+        had_focus = win.foreground() == win.toplevel_hwnd(self.win.winfo_id())
+        self.win.withdraw()
+        if had_focus and self.game:
+            win.focus(self.game)
+
+    def in_use(self):
+        """Voll sichtbar und offen lassen: von Hand geöffnet, Menü offen, Eingabe in ein Feld."""
+        return self.game is None or self.app.menu_open() or self.app.typing(self.win)
+
+    def loading(self):
+        return any(h["job"] == self.app.job and h["kind"] == "busy" for h in self.app.history)
+
+    def _place(self, place):
+        self.win.update_idletasks()
+        h = self.win.winfo_reqheight()
+        if place:
+            (l, top, r, bottom), (cx, _), self.game = place
+            panel = int((bottom - top) * 0.6165)           # Breite von Inventar bzw. Truhe hängt an der Bildhöhe
+            x = r - panel - WIDTH - 8 if cx > (l + r) / 2 else l + panel + 8
+            x = max(l, min(x, r - WIDTH))
+            y = top + int((bottom - top) * 0.08)
+            self.area = (top, bottom)
+        else:
+            self.game = None
+            x, y = self.app.root.winfo_rootx() + 380, max(20, self.app.root.winfo_rooty() - 100)
+            self.area = (0, self.win.winfo_screenheight())
+        if p := self.saved_pos():
+            x, y = p
+            self.area = win.monitor_area(x + 60, y + 20)
+        self.pos = x, y
+        self._fit(h)
+
+    def _fit(self, h=None):
+        """Höhe an den Inhalt anpassen, ohne unten aus dem Bild zu laufen."""
+        self.win.update_idletasks()
+        h = self.win.winfo_reqheight()
+        x, y = (self.win.winfo_x(), self.win.winfo_y()) if self.visible else self.pos
+        top, bottom = self.area
+        self.win.geometry(f"{WIDTH}x{h}+{x}+{max(top, min(y, bottom - h - 10))}")
+
+    # ---------- Inhalt ----------
+    def _show_sure(self, level, why=()):
+        text, color = SURE[level]
+        self.sure.config(text="● " + t("Sicherheit {level}", level=t(text)) + (f": {', '.join(why)}" if why else ""), fg=color)
+        self.sure.pack(anchor="w", before=self.info)
+
+    def _verdict(self, r, s):
+        limit = self.app.cfg["scrap_below"]
+        return VERDICT.get(trade.verdict(s, r["relaxed"], limit)) if limit else None
+
+    def show_item(self, item, place, keep=False):
+        self.item = item
+        self.title.config(text=item.title, fg=RARITY.get(item.rarity, GOLD))
+        self.sub.config(text="  ·  ".join(filter(None, item_bits(item))))
+        self._fill_mods()
+        self.foot.pack(fill="x", pady=(10, 0))
+        self.show_history()                         # hält die Reihenfolge: Liste unter den Knöpfen
+        if keep:
+            self._fit()
+            return
+        self.visible = False
+        self.since = None
+        self.fade(1 if not place or win.modifier_down(self.app.cfg["hotkey"]) else FADED)
+        self._place(place)
+        self.win.deiconify()
+        self.win.lift()
+        self.visible = True
+        if self.game and win.foreground() != self.game:
+            win.focus(self.game)                    # Overlay darf dem Spiel nicht den Fokus nehmen
+
+    def _fill_mods(self):
+        for c in self.mods.winfo_children():
+            c.destroy()
+        self.rows = []
+        g = self.mods
+        g.config(height=1)
+        g.columnconfigure(0, weight=1)
+        if self.item.mods:
+            label(g, t("Modifier"), DIM, 9).grid(row=0, column=0, sticky="w")
+            label(g, "Item", DIM, 9).grid(row=0, column=1, sticky="e", padx=8)
+            label(g, t("Suche ab"), DIM, 9).grid(row=0, column=2, sticky="e")
+        for i, m in enumerate(self.item.mods, 1):
+            var = tk.BooleanVar(value=m.enabled)
+            text = (t(m.text) if m.kind in ("prop", "pseudo") else m.text).replace("\n", " / ")
+            extra = [f"T{m.tier}" if m.tier else "", m.kind if m.kind not in ("explicit", "prop", "pseudo") else "", t(m.note)]
+            extra = ", ".join(filter(None, extra))
+            c = check(g, text + (f"  [{extra}]" if extra else ""), var, fg=TEXT if m.enabled else DIM)
+            c.config(wraplength=WIDTH - 185, font=(FONT, 9))
+            c.grid(row=i, column=0, sticky="w")
+            e = None
+            if m.value is not None:
+                label(g, num(m.value), TEXT, 9).grid(row=i, column=1, sticky="e", padx=8)
+                e = entry(g, 7)
+                e.config(justify="right", font=(FONT, 9))
+                e.grid(row=i, column=2, sticky="e", pady=1)
+                e.insert(0, num(m.bound(self.app.cfg["discount"] / 100)))
+                e.bind("<Return>", lambda ev: self._search())
+            self.rows.append((m, var, e))
+        if self.item.unknown:
+            label(g, t("Nicht zugeordnet: {list}", list="; ".join(self.item.unknown)), WARN, 9, wrap=WIDTH - 40).grid(
+                row=len(self.item.mods) + 1, column=0, columnspan=3, sticky="w", pady=(4, 0))
+
+    def show_entry(self, entry):
+        kind, data = entry["kind"], entry["data"]
+        if kind == "busy":
+            self.set_busy(data)
+        elif kind == "error":
+            self.show_error(data)
+        elif kind == "limit":
+            self.show_limit(data)
+        elif kind == "currency":
+            self.show_currency(entry["item"], data, entry["prices"])
+        else:
+            self.show_result(data, entry["prices"])
+        self.show_history()
+
+    def _brief(self, entry):
+        kind, data = entry["kind"], entry["data"]
+        if kind == "busy":
+            return "…", DIM
+        if kind == "limit":
+            return t("Limit, anklicken"), WARN
+        if kind == "currency":
+            n = trade.stack_size(entry["item"].raw)
+            return trade.fmt_ex(data * n, entry["prices"]), GOLD
+        first = data["listings"][:1] if kind == "result" else None
+        if not first:
+            return t("kein Preis"), WARN
+        s = trade.summarize(data["listings"], entry["prices"])
+        mid, v = s["mid"], self._verdict(data, s)
+        return (t("ab {p}", p=trade.fmt_price(first[0]["amount"], first[0]["currency"])) + "  ·  "
+                + t("Mitte {p}", p=trade.fmt_price(mid["amount"], mid["currency"]))), (
+            v[1] if v else GOLD)
+
+    def show_history(self):
+        """Die vorher geprüften Items mit Preis, anklickbar."""
+        self.tip.hide()                             # die Zeile unter der Maus wird gleich ersetzt
+        for c in self.hist.winfo_children():
+            c.destroy()
+        self.hist.pack_forget()
+        old = [h for h in self.app.history if h["job"] != self.app.job]
+        if old:
+            g = self.hist
+            g.pack(fill="x", pady=(10, 0))
+            g.columnconfigure(0, weight=1)
+            tk.Frame(g, bg=LINE, height=1).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 5))
+            label(g, t("Zuletzt geprüft"), DIM, 9).grid(row=1, column=0, sticky="w")
+            clear = label(g, t("leeren"), DIM, 9, cursor="hand2")
+            clear.grid(row=1, column=1, sticky="e")
+            clear.bind("<ButtonRelease-1>", lambda e: self.app.clear_history())
+            for i, h in enumerate(old, 2):
+                item = h["item"]
+                name = item.title if item.title == item.base else f"{item.title}, {item.base}"
+                text, color = self._brief(h)
+                a = label(g, name if len(name) < 44 else name[:42] + "…", RARITY.get(item.rarity, TEXT), 9, cursor="hand2")
+                b = label(g, text, color, 9, True, cursor="hand2")
+                a.grid(row=i, column=0, sticky="w")
+                b.grid(row=i, column=1, sticky="e")
+                for x in (a, b):
+                    x.bind("<ButtonRelease-1>", lambda e, h=h: self.app.recall(h))
+                self.tip.bind((a, b), lambda tip, item=item: tip.own(item))
+        if self.visible:
+            self._fit()
+
+    def show_quota(self, text):
+        if text == self.quota.cget("text"):
+            return
+        grow = bool(text) != bool(self.quota.cget("text"))
+        self.quota.config(text=text)
+        if grow:
+            if text:
+                self.quota.pack(anchor="w", pady=(8, 0), before=self.foot)
+            else:
+                self.quota.pack_forget()
+            if self.visible:
+                self._fit()
+
+    def set_busy(self, text):
+        self._clear_list()
+        self.url = None
+        self.price.config(text="…", fg=DIM)
+        self.range.config(text="")
+        self.info.config(text=text, fg=DIM)
+        self._fit()
+
+    def show_error(self, text):
+        self._clear_list()
+        self.price.config(text=t("Kein Preis"), fg=WARN)
+        self.range.config(text="")
+        self.info.config(text=text, fg=WARN)
+        self._fit()
+
+    def show_limit(self, limit):
+        self._clear_list()
+        self.range.config(text=t("Von der Trade-Seite gesperrt") if limit.server
+                          else t("Vorsorgliche Pause, damit die Trade-Seite nicht sperrt"))
+        self.info.config(text=t("Danach mit {key} neu prüfen oder unter „Zuletzt geprüft“ anklicken.", key=self.app.cfg["hotkey"]), fg=DIM)
+        if limit.server:
+            button(self.list, t("Jetzt versuchen"), self.app.retry).grid(row=0, column=0, sticky="w")
+            label(self.list, t("Manchmal antwortet die Seite schon früher. Höchstens einmal pro Minute."), DIM, 9, wrap=WIDTH - 190).grid(
+                row=0, column=1, sticky="w", padx=10)
+        self.update_limit(max(0, limit.until - time.time()))
+        self._fit()
+
+    def update_limit(self, left):
+        self.price.config(text=t("Frei in {t}", t=clock(left)), fg=WARN)
+
+    def _clear_list(self):
+        self.verdict.pack_forget()
+        self.sure.pack_forget()
+        for c in self.list.winfo_children():
+            c.destroy()
+        self.list.config(height=1)                  # leerer Frame behielte sonst seine alte Höhe
+
+    def show_currency(self, item, value, prices):
+        self._clear_list()
+        self.price.config(text=trade.fmt_ex(value, prices), fg=GOLD)
+        stack = trade.stack_size(item.raw)
+        self.range.config(text=t("Stapel mit {n}: {p}", n=stack, p=trade.fmt_ex(value * stack, prices)) if stack > 1 else "")
+        self.foot.pack_forget()
+        thin = prices.is_thin(item.base)
+        self._show_sure(prices.confidence(item.base), [t("kaum gehandelt")] if thin else ())
+        near = prices.similar(item.base) if thin else None
+        self.info.config(fg=WARN if thin else DIM, text=t("Aktueller Kurs von poe.ninja pro Stück.") + (
+            "" if thin else " " + t("Eine Preisspanne gibt es dort nicht.")) + compare(near, prices))
+        self._fit()
+
+    def show_result(self, r, prices):
+        self._clear_list()
+        self.url = r["url"]
+        s = trade.summarize(r["listings"], prices)
+        if not s:
+            self.show_error(t("Keine vergleichbaren Angebote, also keine Empfehlung. "
+                              "Abschlag erhöhen oder unwichtige Modifier abwählen."))
+            return
+
+        def both(l, ex):
+            text = trade.fmt_price(l["amount"], l["currency"])
+            if ex is not None and l["currency"] not in ("exalted", "divine"):
+                text += f" (≈ {trade.fmt_ex(ex, prices)})"
+            return text
+        if v := self._verdict(r, s):
+            self.verdict.config(text=t(v[0]), fg=v[1])
+            self.verdict.pack(anchor="w", before=self.price)
+        self._show_sure(*trade.confidence(r, s, prices))
+        self.price.config(text=t("ab {p}", p=both(s["min"], s["min_ex"])), fg=GOLD)
+        self.range.config(text=t("Spanne {a} bis {b}", a=trade.fmt_price(s["min"]["amount"], s["min"]["currency"]),
+                                 b=trade.fmt_price(s["max"]["amount"], s["max"]["currency"]))
+                               + "   ·   " + t("Mitte {p}", p=both(s["mid"], s["mid_ex"])))
+        total = f"{r['total']}" if r["total"] < 10000 else t("über 10000")
+        text = t("{n} Treffer, {desc}.", n=total, desc=r["desc"]) + " " + (
+            t("Spanne der {n} günstigsten.", n=r.get("span", s["count"])) if r["total"] > r.get("span", s["count"]) else t("Spanne aller Angebote."))
+        if s["stale"]:
+            text += "\n" + (t("{a} von {b} stehen seit über 3 Tagen, die Mitte zählt nur neuere.", a=s["stale"], b=s["count"])
+                            if s["fresh_only"] else t("{a} von {b} stehen seit über 3 Tagen.", a=s["stale"], b=s["count"]))
+        if s["warn"]:
+            text += "\n" + t("Vorsicht: Das günstigste Angebot liegt weit unter den nächsten, evtl. Lockangebot.")
+        elif s["min_stale"]:
+            text += "\n" + t("Schon das günstigste ist seit {t} unverkauft. Realistisch ist vermutlich weniger.",
+                             t=age(s["min"]))
+        if r.get("saved"):
+            text += "\n" + t("Gespeichertes Ergebnis von {time} Uhr, keine neue Suche.", time=f"{datetime.fromtimestamp(r['saved']):%H:%M}")
+        self.info.config(text=text, fg=WARN if s["warn"] or s["min_stale"] or r["relaxed"] else DIM)
+        g = self.list
+        g.columnconfigure(1, weight=1)
+        for i, l in enumerate(r["listings"][:8]):
+            stale = trade.is_stale(l)
+            cells = [label(g, trade.fmt_price(l["amount"], l["currency"]), DIM if stale else GOLD, 9, True)]
+            cells[0].grid(row=i, column=0, sticky="w")
+            name = l["name"] if len(l["name"]) < 46 else l["name"][:44] + "…"
+            cells.append(label(g, name, DIM if stale else TEXT, 9))
+            cells[1].grid(row=i, column=1, sticky="ew", padx=10)
+            cells.append(label(g, f"ilvl {l['ilvl']}" if l["ilvl"] else "", DIM, 9))
+            cells[2].grid(row=i, column=2, sticky="e")
+            cells.append(label(g, age(l), WARN if stale else DIM, 9))
+            cells[3].grid(row=i, column=3, sticky="e", padx=(10, 0))
+            if l.get("item"):
+                self.tip.bind(cells, lambda tip, l=l: tip.listing(l, r["wanted"]))
+        label(g, t("Maus auf ein Angebot: Werte im Vergleich"), DIM, 8).grid(row=8, column=0, columnspan=4, sticky="w", pady=(2, 0))
+        self._fit()
+
+    # ---------- Bedienung ----------
+    def _discount_changed(self):
+        self.app.cfg["discount"] = int(self.discount.get().split()[0])
+        self.app.save()
+        for m, _, e in self.rows:
+            if e:
+                e.delete(0, "end")
+                e.insert(0, num(m.bound(self.app.cfg["discount"] / 100)))
+        self._search()
+
+    def _status_changed(self):
+        self.app.cfg["status"] = list(STATUS.values())[self.status.current()]
+        self.app.save()
+        self._search()
+
+    def _search(self):
+        for m, var, e in self.rows:
+            m.enabled = var.get()
+            m.manual = None
+            if e:
+                try:
+                    m.manual = float(e.get().replace(",", "."))
+                except ValueError:
+                    self.show_error(t("Ungültige Zahl bei: {m}", m=t(m.text)))
+                    return
+        self.app.search()
+
+
+class PriceList(Movable):
+    """Preisliste: Ergebnis eines Bildschirm-Scans oder durchsuchbare Liste aller Kurse."""
+    pos_key = "prices"
+
+    def __init__(self, app):
+        self.app, self.visible, self.game = app, False, None
+        w = self.win = tk.Toplevel(app.root, bg=GOLD)
+        w.withdraw()
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.bind("<Escape>", lambda e: self.hide())
+        b = self.body = tk.Frame(w, bg=BG, padx=14, pady=10)
+        b.pack(fill="both", expand=True, padx=1, pady=1)
+        head = tk.Frame(b, bg=BG)
+        head.pack(fill="x")
+        close = label(head, "✕", DIM, 12, cursor="hand2")
+        close.pack(side="right")
+        close.bind("<ButtonRelease-1>", lambda e: self.hide())
+        self.title = label(head, "", GOLD, 13, True)
+        self.title.pack(anchor="w")
+        self.movable(head, self.title)
+        self.search = entry(b, 40)
+        self.search.bind("<KeyRelease>", lambda e: self._filter())
+        self.rows = tk.Frame(b, bg=BG)
+        self.rows.pack(fill="x", pady=(8, 0))
+        self.info = label(b, "", DIM, 9, wrap=400)
+        self.info.pack(anchor="w", pady=(8, 0))
+
+    def hide(self):
+        if self.visible:
+            self.visible = False
+            had_focus = win.foreground() == win.toplevel_hwnd(self.win.winfo_id())
+            self.win.withdraw()
+            if had_focus and self.game:
+                win.focus(self.game)
+
+    def in_use(self):
+        return self.game is None                    # von Hand geöffnete Preisliste
+
+    def _fill(self, rows, prices, mark_best=False):
+        # Kaum gehandelte Kurse sind Zufall und werden nur grün, wenn es nichts Verlässliches gibt.
+        solid = [v * q for n, q, v in rows if v and not prices.is_thin(n)] or [v * q for _, q, v in rows if v]
+        only_thin = all(prices.is_thin(n) for n, _, v in rows if v)
+        top = max(solid, default=0) if mark_best else 0
+        for c in self.rows.winfo_children():
+            c.destroy()
+        self.rows.config(height=1)
+        self.rows.columnconfigure(0, weight=1)
+        for i, (name, qty, value) in enumerate(rows):
+            thin = bool(value) and prices.is_thin(name)
+            best = bool(top and value and value * qty == top and (only_thin or not thin))
+            hint = t("{p} / Stück", p=trade.fmt_ex(value, prices)) if value and qty > 1 else ""
+            if thin:
+                hint = t("kaum gehandelt")
+            elif value and name in prices.market:
+                hint = t("Marktangebot")
+            elif not value and (near := prices.similar(name)):
+                hint = f"{near[0]}: {trade.fmt_ex(near[1], prices)}"
+            label(self.rows, f"{qty}× {name}" if qty > 1 else name, GREEN if best else TEXT, 10, best).grid(
+                row=i, column=0, sticky="w", padx=(0, 24))
+            if hint:
+                label(self.rows, hint, WARN if thin else DIM, 9).grid(row=i, column=1, sticky="e", padx=(0, 12))
+            label(self.rows, ("≈ " if thin else "") + trade.fmt_ex(value * qty, prices) if value else t("kein Kurs"),
+                  GREEN if best else GOLD if value and not thin else DIM, 10, True).grid(
+                row=i, column=2, sticky="e")
+            if value and mark_best:
+                label(self.rows, "●", SURE[prices.confidence(name)][1], 9).grid(row=i, column=3, sticky="e", padx=(8, 0))
+
+    def _show(self, x, y, area):
+        self.win.update_idletasks()
+        w, h = max(430, self.win.winfo_reqwidth()), self.win.winfo_reqheight()
+        l, top, r, bottom = area
+        x = max(l, min(x, r - w))
+        if p := self.saved_pos():
+            x, y = p
+            top, bottom = win.monitor_area(x + 60, y + 20)
+        self.win.geometry(f"+{x}+{max(top, min(y, bottom - h - 10))}")
+        self.win.deiconify()
+        self.win.lift()
+        self.visible = True
+
+    def show_scan(self, found, prices, place, error=""):
+        rect, (cx, cy), self.game = place
+        self.since = None
+        if not self.visible:
+            self.fade(1 if win.modifier_down(self.app.cfg["hotkey"]) else FADED)
+        self.search.pack_forget()
+        self.title.config(text=t("Belohnungen im Bild"))
+        rows = (found or [])[:25]                   # gleiche Reihenfolge wie auf dem Bildschirm
+        self._fill(rows, prices, mark_best=True)
+        self.info.config(text=error or (
+            t("Punkt = Sicherheit: grün hoch, gelb mittel, rot niedrig. Ausrüstung und Uniques haben hier keinen Kurs.") if rows
+            else t("Keine bekannten Belohnungen erkannt. Die Liste muss offen und lesbar sein.")))
+        self._show(cx + 40, cy - 60, rect)
+        if win.foreground() != self.game:
+            win.focus(self.game)
+
+    def browse(self):
+        self.game = None
+        self.title.config(text=t("Preisliste"))
+        self.search.pack(fill="x", pady=(8, 0), before=self.rows)
+        self.search.delete(0, "end")
+        r = self.app.root
+        self._show(r.winfo_rootx() + 380, r.winfo_rooty() - 30, (0, 0, r.winfo_screenwidth(), r.winfo_screenheight()))
+        self._filter()
+        self.search.focus_force()
+
+    def _filter(self):
+        p = self.app.prices
+        if not p:
+            self.info.config(text=t("Kurse werden noch geladen."))
+            return
+        words = self.search.get().lower().split()
+        hits = [(n, 1, p.data[i]) for n, i in list(p.ids.items()) if i in p.data and all(x in n.lower() for x in words)]
+        hits.sort(key=lambda h: -h[2])
+        self._fill(hits[:20], p)
+        self.info.config(text=t("{n} Einträge, die 20 teuersten. Tippen zum Eingrenzen.", n=len(hits)) if len(hits) > 20
+                         else t("{n} Einträge.", n=len(hits)))

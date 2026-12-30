@@ -1,0 +1,44 @@
+PoE2 Price Checker 0.9.16 (test version)
+
+START
+1. Run PoE2PriceChecker-0.9.16.exe. No installation or login needed.
+   The file is not signed, so Windows may show a SmartScreen warning.
+   Please download it from derdiek.de only.
+2. Choose your league and, if needed, the language (Deutsch/English).
+   The small window can be minimised. Closing it quits the tool.
+3. The game must run in English and in windowed or borderless mode.
+
+IN GAME
+Alt+E  Check the item under the mouse. You can check several items in a row without waiting,
+       the prices collect under "Recently checked".
+       At a remnant with the reward list open, Alt+E shows the rates of the rewards
+       in the same order, the most valuable one in green.
+       Just keep the mouse inside the remnant.
+Esc    Close the window.
+The window is semi-transparent and closes by itself 3 seconds after the result. With the mouse over it,
+or while you hold Alt (or Ctrl if your hotkey uses Ctrl), it is fully visible and stays open. You can change the time in the main window, at 0 only Esc closes it.
+Already closed? "Show last result" in the main window brings it back.
+You can change the hotkey in the main window. If you move with W, A, S, D, avoid combinations
+with these keys: your character may start walking, which closes the stash.
+Drag windows by their title, the position is saved. Double-click the title to reset it.
+
+IS THE COMPARISON SOUND?
+Hover over a listing: a tooltip shows its values next to yours.
+✓ matches, ↓ present but too low, ✕ missing. The listing's other values are shown below.
+Under "Recently checked" the tooltip shows the values of your own item.
+
+GOOD TO KNOW
+- Prices are asking prices, not actual sale prices.
+- "Scrap" appears when comparable items have a median below 1 ex. You can change the limit.
+- Confidence high/medium/low: how reliable the price is, with the reason.
+- "Rarely traded": the rate is based on very few sales and is uncertain.
+- Grey: unsold for over 3 days, so probably too expensive.
+- About 10 to 14 items in 5 minutes are possible, then the tool takes a short break.
+  The main window shows how many are left. From 3 on, the price window warns you too. Other price tools count towards this.
+- "Locked by the trade site": the site sets the waiting time. It still applies after restarting the tool.
+  "Try now" checks whether it already answers again.
+  "Precautionary pause": the tool waits by itself to avoid such a lock.
+- Locks are recorded in limit.log in the settings folder (no item data), useful for bug reports.
+- Settings are stored in %LOCALAPPDATA%\PoE2PriceChecker. To remove the tool, delete the exe and this folder.
+
+Not an official tool, not affiliated with Grinding Gear Games.

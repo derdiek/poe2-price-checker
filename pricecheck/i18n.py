@@ -1,0 +1,148 @@
+"""Deutsch/Englisch. Schlüssel ist der deutsche Text, {name} sind Platzhalter."""
+import ctypes
+
+EN = {
+    # Hauptfenster
+    "Liga": "League", "Taste": "Hotkey", "Sprache": "Language",
+    "Verschrotten unter (ex)": "Scrap below (ex)",
+    "Noch etwa 1 Prüfung frei, danach Pause ({t}).": "About 1 check left, then a break ({t}).",
+    "Noch etwa {n} Prüfungen frei, danach Pause ({t}).": "About {n} checks left, then a break ({t}).",
+    "Noch etwa {n} Prüfungen frei.": "About {n} checks left.",
+    "Keine Prüfung mehr frei, weiter in {t}.": "No checks left, continues in {t}.",
+    "Schließen nach (Sek.)": "Close after (sec.)",
+    "Bitte Sekunden von 0 bis 60 eingeben. Bei 0 bleibt das Fenster offen.": "Please enter 0 to 60 seconds. At 0 the window stays open.",
+    "Fenster schließt nach {v} s, außer die Maus ist darüber.": "Window closes after {v} s unless the mouse is over it.",
+    "Fenster bleibt offen, bis du es schließt.": "Window stays open until you close it.",
+    "Nur exakt gleiche Basis vergleichen": "Compare exact same base only",
+    "Item aus Zwischenablage prüfen": "Check item from clipboard",
+    "Preisliste öffnen": "Open price list",
+    "Lade Daten …": "Loading data …",
+    "Im Spiel {key}: Maus auf dem Item oder im Remnant.\nEsc schließt die Anzeige.":
+        "In game {key}: mouse over the item or inside the remnant.\nEsc closes the display.",
+    "Bitte eine Zahl in Exalted eingeben, z. B. 1 oder 0,5. 0 schaltet die Empfehlung ab.":
+        "Please enter a number in Exalted, e.g. 1 or 0.5. 0 turns the recommendation off.",
+    "Verschrotten unter {v} ex.": "Scrap below {v} ex.",
+    "Empfehlung abgeschaltet.": "Recommendation turned off.",
+    "Hotkey ungültig: {e}. Beispiele: Alt+E, Ctrl+Shift+F, F4": "Invalid hotkey: {e}. Examples: Alt+E, Ctrl+Shift+F, F4",
+    "Hotkey ist jetzt {key}.": "Hotkey is now {key}.",
+    "Start fehlgeschlagen: {e}": "Startup failed: {e}",
+    "Bereit. {n} Kurse geladen um {time}.": "Ready. {n} rates loaded at {time}.",
+    "Bereit, aber poe.ninja liefert gerade keine Kurse.": "Ready, but poe.ninja has no rates right now.",
+    "Lade Kurse …": "Loading rates …",
+    "Interner Fehler: {e}": "Internal error: {e}",
+    "Unerwarteter Fehler: {e}": "Unexpected error: {e}",
+    "Trade-Seite gesperrt, frei in {t}. Kurse und Scan gehen weiter.":
+        "Trade site locked, free in {t}. Rates and scan still work.",
+    "Bereit, die Trade-Seite ist wieder frei.": "Ready, the trade site is available again.",
+    "Daten werden noch geladen, bitte gleich noch einmal.": "Data is still loading, please try again in a moment.",
+    "Kurse werden noch geladen.": "Rates are still loading.",
+    "Scan fehlgeschlagen: {e}": "Scan failed: {e}",
+    "PoE2 Price Checker läuft bereits.": "PoE2 Price Checker is already running.",
+    # Hotkey-Fehler
+    "leerer Hotkey": "empty hotkey", "unbekannte Taste: {k}": "unknown key: {k}",
+    "Buchstaben und Ziffern brauchen Strg oder Alt": "letters and digits need Ctrl or Alt",
+    "Ctrl+Alt+C nutzt das Spiel selbst zum Kopieren": "the game itself uses Ctrl+Alt+C for copying",
+    "{key} ist schon von einem anderen Programm belegt. Bitte andere Taste wählen.":
+        "{key} is already used by another program. Please choose another key.",
+    # Overlay
+    "Sofortkauf": "Instant buyout", "Sofortkauf + Handel": "Buyout + in person", "Alle (auch offline)": "Any (incl. offline)",
+    "VERSCHROTTEN": "SCRAP", "EHER VERSCHROTTEN": "PROBABLY SCRAP", "ABWÄGEN": "CONSIDER SELLING",
+    "hoch": "high", "mittel": "medium", "niedrig": "low", "Sicherheit {level}": "Confidence {level}",
+    "T": "d", "Std": "h", "Min": "min", "neu": "new",
+    "Abschlag": "Tolerance", "Suchen": "Search", "Web": "Web", "Qualität {q} %": "Quality {q}%",
+    "nicht identifiziert": "unidentified", "Modifier": "Modifier", "Item": "Item", "Suche ab": "Search from",
+    "Nicht zugeordnet: {list}": "Not recognised: {list}",
+    "Limit, anklicken": "limit, click", "kein Preis": "no price", "Kein Preis": "No price",
+    "ab {p}": "from {p}", "Mitte {p}": "median {p}",
+    "Zuletzt geprüft": "Recently checked", "leeren": "clear",
+    "Jetzt versuchen": "Try now", "Nächster Versuch in {t} möglich.": "Next try possible in {t}.",
+    "Manchmal antwortet die Seite schon früher. Höchstens einmal pro Minute.":
+        "Sometimes the site answers earlier. At most once per minute.",
+    "Von der Trade-Seite gesperrt": "Locked by the trade site",
+    "Vorsorgliche Pause, damit die Trade-Seite nicht sperrt": "Precautionary pause so the trade site does not lock you out",
+    "Vorsorgliche Pause, weiter in {t}. Kurse und Scan gehen weiter.":
+        "Precautionary pause, continuing in {t}. Rates and scan still work.",
+    "Gespeichertes Ergebnis von {time} Uhr, keine neue Suche.": "Saved result from {time}, no new search.",
+    "Danach mit {key} neu prüfen oder unter „Zuletzt geprüft“ anklicken.":
+        "Afterwards check again with {key} or click it under “Recently checked”.",
+    "Letztes Ergebnis zeigen": "Show last result", "Noch kein Item geprüft.": "No item checked yet.",
+    "Frei in {t}": "Free in {t}", "Stapel mit {n}: {p}": "Stack of {n}: {p}",
+    "Aktueller Kurs von poe.ninja pro Stück.": "Current poe.ninja rate per piece.",
+    "Eine Preisspanne gibt es dort nicht.": "It has no price range.",
+    "Zum Vergleich: {level} kostet {p}.": "For comparison: {level} costs {p}.",
+    "Weder Kurs noch Marktangebote gefunden.": "Neither a rate nor market listings found.",
+    "Keine vergleichbaren Angebote, also keine Empfehlung. Abschlag erhöhen oder unwichtige Modifier abwählen.":
+        "No comparable listings, so no recommendation. Raise the tolerance or untick unimportant modifiers.",
+    "Spanne {a} bis {b}": "Range {a} to {b}", "über 10000": "over 10000", "{n} Treffer, {desc}.": "{n} results, {desc}.",
+    "Spanne der {n} günstigsten.": "Range of the {n} cheapest.", "Spanne aller Angebote.": "Range of all listings.",
+    "{a} von {b} stehen seit über 3 Tagen, die Mitte zählt nur neuere.":
+        "{a} of {b} listed for over 3 days, the median counts only newer ones.",
+    "{a} von {b} stehen seit über 3 Tagen.": "{a} of {b} listed for over 3 days.",
+    "Vorsicht: Das günstigste Angebot liegt weit unter den nächsten, evtl. Lockangebot.":
+        "Careful: the cheapest listing is far below the next ones, possibly bait.",
+    "Schon das günstigste ist seit {t} unverkauft. Realistisch ist vermutlich weniger.":
+        "Even the cheapest has been unsold for {t}. The realistic price is probably lower.",
+    "Ungültige Zahl bei: {m}": "Invalid number at: {m}",
+    # Tooltip
+    "{a} von {b} gesuchten Werten passen": "{a} of {b} searched values match", "Angebot": "Listing", "Dein Item": "Your item",
+    "fehlt": "missing", "Weitere Werte": "Other values", "● = danach wird gesucht": "● = included in the search",
+    "Maus auf ein Angebot: Werte im Vergleich": "Hover over a listing to compare its values",
+    # Preisliste und Scan
+    "{p} / Stück": "{p} each", "kaum gehandelt": "rarely traded", "Marktangebot": "market listing", "kein Kurs": "no rate",
+    "Belohnungen im Bild": "Rewards on screen", "Preisliste": "Price list",
+    "Punkt = Sicherheit: grün hoch, gelb mittel, rot niedrig. Ausrüstung und Uniques haben hier keinen Kurs.":
+        "Dot = confidence: green high, yellow medium, red low. Gear and uniques have no rate here.",
+    "Keine bekannten Belohnungen erkannt. Die Liste muss offen und lesbar sein.":
+        "No known rewards recognised. The list must be open and readable.",
+    "{n} Einträge, die 20 teuersten. Tippen zum Eingrenzen.": "{n} entries, showing the 20 most expensive. Type to filter.",
+    "{n} Einträge.": "{n} entries.",
+    "Die Windows-Texterkennung antwortet nicht.": "Windows text recognition is not responding.",
+    "Windows-Texterkennung ist nicht installiert.": "Windows text recognition is not installed.",
+    # Suche
+    "Anfragelimit der Trade-Seite erreicht. Wieder frei in {t}.": "Trade site request limit reached. Free again in {t}.",
+    "Daten ({name}) konnten nicht geladen werden: {e}": "Could not load data ({name}): {e}",
+    "Zu viele Modifier für eine Suche ohne Anmeldung. Bitte einige abwählen.":
+        "Too many modifiers for a search without login. Please untick some.",
+    "Trade-Seite meldet Fehler {code}: {msg}": "Trade site reports error {code}: {msg}",
+    "Trade-Seite nicht erreichbar: {e}": "Trade site unreachable: {e}",
+    "alle gewählten Modifier": "all selected modifiers",
+    "ohne Nebenwerte (Regeneration, Lichtradius usw.)": "without minor stats (regeneration, light radius etc.)",
+    "mindestens {a} von {b} wichtigen Modifiern": "at least {a} of {b} important modifiers",
+    "Warte {t} auf die Trade-Seite …": "Waiting {t} for the trade site …", "Suche: {desc} …": "Searching: {desc} …",
+    "Suche …": "Searching …", "Lade Angebote …": "Loading listings …",
+    "nur {n} Treffer": "only {n} results", "1 Modifier fehlt": "1 modifier missing", "{n} Modifier fehlen": "{n} modifiers missing",
+    "Preise streuen stark": "prices vary widely", "meist alte Angebote": "mostly old listings",
+    # Items
+    "In der Zwischenablage liegt kein PoE2-Item (Spielsprache muss Englisch sein).":
+        "The clipboard holds no PoE2 item (game language must be English).",
+    "Item-Name fehlt im kopierten Text.": "The copied text has no item name.",
+    "DPS gesamt": "Total DPS", "Physische DPS": "Physical DPS", "Elementare DPS": "Elemental DPS", "Rüstung": "Armour",
+    "Ausweichen": "Evasion", "Energieschild": "Energy Shield", "Blockchance": "Block chance",
+    "Summe Elementarwiderstände": "Total elemental resistance",
+    "in DPS enthalten": "included in DPS", "in Abwehrwert enthalten": "included in defence",
+    "in Spirit enthalten": "included in Spirit", "in Summe Ele-Res enthalten": "included in total ele res",
+    "fester Wert": "fixed value", "Salbung, austauschbar": "anointment, replaceable", "Rune, austauschbar": "rune, replaceable",
+    "Skill der Basis": "base skill", "Basiswert": "base value",
+}
+LANGUAGES = {"Deutsch": "de", "English": "en"}
+lang = "de"
+
+
+def system_language():
+    return "de" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x07 else "en"
+
+
+def set_language(code):
+    global lang
+    lang = code if code in LANGUAGES.values() else system_language()
+
+
+def t(text, **values):
+    if lang == "en":
+        text = EN.get(text, text)
+    return text.format(**values) if values else text
+
+
+def decimal(s):
+    """Dezimaltrennzeichen: Komma im Deutschen, Punkt im Englischen."""
+    return s.replace(".", ",") if lang == "de" else s

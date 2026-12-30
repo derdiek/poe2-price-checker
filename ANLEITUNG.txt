@@ -1,0 +1,43 @@
+PoE2 Price Checker 0.9.16 (Testversion)
+
+START
+1. PoE2PriceChecker-0.9.16.exe starten. Installation und Anmeldung sind nicht nötig.
+   Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
+   Bitte nur von derdiek.de laden.
+2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
+3. Das Spiel muss auf Englisch und im Fenster- oder randlosen Modus laufen.
+
+IM SPIEL
+Alt+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne Warten,
+       die Preise sammeln sich unter "Zuletzt geprüft".
+       Am Remnant mit offener Belohnungsliste zeigt Alt+E die Kurse der Belohnungen
+       in derselben Reihenfolge, das Wertvollste in Grün.
+       Die Maus bleibt dabei einfach im Remnant.
+Esc    Fenster schließen.
+Das Fenster ist halbtransparent und schließt sich 3 Sekunden nach dem Ergebnis von selbst. Mit der Maus
+darauf oder solange du Alt gedrückt hältst (bzw. Strg, wenn dein Shortcut Strg nutzt), ist es voll sichtbar und bleibt offen. Die Zeit ist im Hauptfenster einstellbar, bei 0 schließt nur Esc.
+Schon geschlossen? "Letztes Ergebnis zeigen" im Hauptfenster holt es zurück.
+Die Taste ist im Hauptfenster änderbar. Wer mit W, A, S, D läuft, sollte keine Kombination mit
+diesen Tasten wählen: Die Figur kann dann loslaufen und die Truhe schließt sich.
+Fenster am Titel verschieben, die Position wird gemerkt. Doppelklick auf den Titel setzt sie zurück.
+
+PASST DER VERGLEICH?
+Maus auf ein Angebot in der Liste: Ein Tooltip zeigt dessen Werte neben deinen.
+✓ passt, ↓ vorhanden, aber zu niedrig, ✕ fehlt. Darunter stehen die übrigen Werte des Angebots.
+Unter "Zuletzt geprüft" zeigt der Tooltip die Werte deines eigenen Items.
+
+GUT ZU WISSEN
+- Gezeigt werden Angebotspreise, keine echten Verkaufspreise.
+- "Verschrotten" erscheint, wenn vergleichbare Items im Mittel unter 1 ex liegen. Die Grenze ist einstellbar.
+- Sicherheit hoch/mittel/niedrig: wie verlässlich der Preis ist, mit Begründung.
+- "Kaum gehandelt": Der Kurs beruht auf sehr wenigen Verkäufen und ist unsicher.
+- Grau: seit über 3 Tagen unverkauft, also vermutlich zu teuer.
+- Etwa 10 bis 14 Items in 5 Minuten sind möglich, danach macht das Tool eine kurze Pause.
+  Das Hauptfenster zeigt, wie viele noch gehen. Ab 3 warnt auch das Preisfenster. Andere Preis-Tools zählen mit.
+- "Von der Trade-Seite gesperrt": Die Seite nennt die Wartezeit. Sie gilt auch nach einem Neustart des Tools.
+  Mit "Jetzt versuchen" prüfst du, ob sie schon früher wieder antwortet.
+  "Vorsorgliche Pause": Das Tool wartet selbst, damit es nicht zur Sperre kommt.
+- Sperren stehen in limit.log im Einstellungsordner (ohne Item-Daten), hilfreich für Fehlerberichte.
+- Einstellungen liegen in %LOCALAPPDATA%\PoE2PriceChecker. Zum Entfernen exe und diesen Ordner löschen.
+
+Kein offizielles Tool, nicht mit Grinding Gear Games verbunden.

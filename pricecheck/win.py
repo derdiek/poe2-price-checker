@@ -1,0 +1,312 @@
+"""Windows-Anbindung: Hotkeys (nur aktiv, wenn PoE2 im Vordergrund ist), Kopieren, Zwischenablage."""
+import ctypes
+import os
+import threading
+import time
+from ctypes import wintypes as w
+
+from .i18n import t
+
+u32 = ctypes.WinDLL("user32", use_last_error=True)
+k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+u32.GetForegroundWindow.restype = w.HWND
+u32.GetClipboardData.restype = w.HANDLE
+u32.GetClipboardData.argtypes = [w.UINT]
+u32.SetClipboardData.restype = w.HANDLE
+u32.SetClipboardData.argtypes = [w.UINT, w.HANDLE]
+u32.OpenClipboard.argtypes = [w.HWND]
+u32.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+u32.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+u32.SetForegroundWindow.argtypes = [w.HWND]
+u32.GetAncestor.restype = w.HWND
+u32.GetAncestor.argtypes = [w.HWND, w.UINT]
+u32.RegisterHotKey.argtypes = [w.HWND, ctypes.c_int, w.UINT, w.UINT]
+u32.UnregisterHotKey.argtypes = [w.HWND, ctypes.c_int]
+k32.GlobalAlloc.restype = w.HGLOBAL
+k32.GlobalAlloc.argtypes = [w.UINT, ctypes.c_size_t]
+k32.GlobalLock.restype = ctypes.c_void_p
+k32.GlobalLock.argtypes = [w.HGLOBAL]
+k32.GlobalUnlock.argtypes = [w.HGLOBAL]
+
+ULONG_PTR = ctypes.c_size_t
+GAME_TITLE = "Path of Exile 2"
+CF_UNICODETEXT, WM_HOTKEY = 13, 0x0312
+VK = {"ctrl": 0x11, "alt": 0x12, "shift": 0x10}
+MOD = {"alt": 1, "ctrl": 2, "shift": 4}
+MOD_NOREPEAT = 0x4000
+
+
+class KEYBDINPUT(ctypes.Structure):
+    _fields_ = [("wVk", w.WORD), ("wScan", w.WORD), ("dwFlags", w.DWORD), ("time", w.DWORD), ("dwExtraInfo", ULONG_PTR)]
+
+
+class MOUSEINPUT(ctypes.Structure):      # nur für die korrekte Größe der Union
+    _fields_ = [("dx", w.LONG), ("dy", w.LONG), ("mouseData", w.DWORD), ("dwFlags", w.DWORD), ("time", w.DWORD),
+                ("dwExtraInfo", ULONG_PTR)]
+
+
+class _U(ctypes.Union):
+    _fields_ = [("ki", KEYBDINPUT), ("mi", MOUSEINPUT)]
+
+
+class INPUT(ctypes.Structure):
+    _fields_ = [("type", w.DWORD), ("u", _U)]
+
+
+def set_dpi_aware():
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except OSError:
+        pass
+
+
+def parse_hotkey(s):
+    """'Alt+D' -> (Modifikatoren, virtueller Tastencode)"""
+    parts = [p.strip().lower() for p in s.split("+") if p.strip()]
+    if not parts:
+        raise ValueError(t("leerer Hotkey"))
+    mods = 0
+    for p in parts[:-1]:
+        if p not in MOD:
+            raise ValueError(t("unbekannte Taste: {k}", k=p))
+        mods |= MOD[p]
+    key = parts[-1]
+    if len(key) == 1 and key.isascii() and key.isalnum():
+        vk = ord(key.upper())
+    elif key[0] == "f" and key[1:].isdigit() and 1 <= int(key[1:]) <= 12:
+        vk = 0x6F + int(key[1:])
+        return mods, vk
+    else:
+        raise ValueError(t("unbekannte Taste: {k}", k=key))
+    if not mods & 3:
+        raise ValueError(t("Buchstaben und Ziffern brauchen Strg oder Alt"))
+    if mods == 3 and key == "c":
+        raise ValueError(t("Ctrl+Alt+C nutzt das Spiel selbst zum Kopieren"))
+    return mods, vk
+
+
+def foreground():
+    return u32.GetForegroundWindow()
+
+
+def is_game(hwnd):
+    buf = ctypes.create_unicode_buffer(64)
+    u32.GetWindowTextW(hwnd, buf, 64)
+    return buf.value == GAME_TITLE
+
+
+def window_rect(hwnd):
+    r = w.RECT()
+    u32.GetWindowRect(hwnd, ctypes.byref(r))
+    return r.left, r.top, r.right, r.bottom
+
+
+def cursor():
+    p = w.POINT()
+    u32.GetCursorPos(ctypes.byref(p))
+    return p.x, p.y
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", w.DWORD), ("rcMonitor", w.RECT), ("rcWork", w.RECT), ("dwFlags", w.DWORD)]
+
+
+u32.MonitorFromPoint.restype = w.HMONITOR
+u32.MonitorFromPoint.argtypes = [w.POINT, w.DWORD]
+u32.GetMonitorInfoW.argtypes = [w.HMONITOR, ctypes.POINTER(MONITORINFO)]
+
+
+def key_down(vk):
+    return bool(u32.GetAsyncKeyState(vk) & 0x8000)
+
+
+def modifier_down(hotkey):
+    """Wird die Zusatztaste der Kombination gehalten? Alt bei Alt+E, Strg bei Ctrl+E, ohne Zusatztaste Alt."""
+    mods, _ = parse_hotkey(hotkey)
+    names = [n for n in ("alt", "ctrl") if mods & MOD[n]] or (["shift"] if mods else ["alt"])
+    return any(key_down(VK[n]) for n in names)
+
+
+def mouse_down():
+    return key_down(1)
+
+
+def on_screen(x, y):
+    return bool(u32.MonitorFromPoint(w.POINT(x, y), 0))
+
+
+def monitor_area(x, y):
+    """Ober- und Unterkante des Monitors an diesem Punkt."""
+    mi = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+    u32.GetMonitorInfoW(u32.MonitorFromPoint(w.POINT(x, y), 2), ctypes.byref(mi))
+    return mi.rcMonitor.top, mi.rcMonitor.bottom
+
+
+def monitor_rect(x, y):
+    mi = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+    u32.GetMonitorInfoW(u32.MonitorFromPoint(w.POINT(x, y), 2), ctypes.byref(mi))
+    r = mi.rcMonitor
+    return r.left, r.top, r.right, r.bottom
+
+
+def never_activate(hwnd):
+    """Fenster nimmt nie den Fokus und lässt Mausklicks durch (WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_EX_LAYERED)."""
+    u32.SetWindowLongW(w.HWND(hwnd), -20, u32.GetWindowLongW(w.HWND(hwnd), -20) | 0x08000000 | 0x20 | 0x80000)
+
+
+def toplevel_hwnd(widget_id):
+    return u32.GetAncestor(widget_id, 2)
+
+
+def focus(hwnd):
+    u32.SetForegroundWindow(hwnd)
+
+
+def _send(keys):
+    arr = (INPUT * len(keys))()
+    for i, (vk, up) in enumerate(keys):
+        arr[i].type = 1
+        arr[i].u.ki = KEYBDINPUT(vk, u32.MapVirtualKeyW(vk, 0), 2 if up else 0, 0, 0)
+    return u32.SendInput(len(keys), arr, ctypes.sizeof(INPUT)) == len(keys)
+
+
+def _clipboard(action):
+    for _ in range(20):
+        if u32.OpenClipboard(None):
+            try:
+                return action()
+            finally:
+                u32.CloseClipboard()
+        time.sleep(0.01)
+    return None
+
+
+def get_clipboard():
+    def read():
+        h = u32.GetClipboardData(CF_UNICODETEXT)
+        p = h and k32.GlobalLock(h)
+        if not p:
+            return None
+        try:
+            return ctypes.wstring_at(p)
+        finally:
+            k32.GlobalUnlock(h)
+    return _clipboard(read)
+
+
+def set_clipboard(text):
+    data = ctypes.create_unicode_buffer(text)
+
+    def write():
+        h = k32.GlobalAlloc(2, ctypes.sizeof(data))
+        p = k32.GlobalLock(h)
+        ctypes.memmove(p, data, ctypes.sizeof(data))
+        k32.GlobalUnlock(h)
+        u32.EmptyClipboard()
+        u32.SetClipboardData(CF_UNICODETEXT, h)
+    _clipboard(write)
+
+
+def copy_item(timeout=0.5):
+    """Drückt einmal Strg+Alt+C (Kopieren mit Affix-Details) und gibt den Item-Text zurück, sonst None."""
+    before = get_clipboard()
+    seq = u32.GetClipboardSequenceNumber()
+    held = {n: bool(u32.GetAsyncKeyState(vk) & 0x8000) for n, vk in VK.items()}
+    keys = []
+    if held["shift"]:
+        keys.append((VK["shift"], True))
+    keys += [(VK[n], False) for n in ("ctrl", "alt") if not held[n]]
+    keys += [(0x43, False), (0x43, True)]
+    keys += [(VK[n], True) for n in ("alt", "ctrl") if not held[n]]
+    _send(keys)
+    end = time.time() + timeout
+    while time.time() < end:
+        if u32.GetClipboardSequenceNumber() != seq:
+            time.sleep(0.02)
+            text = get_clipboard()
+            if text and text.startswith("Item Class:"):
+                if before is not None:
+                    set_clipboard(before)
+                return text
+        time.sleep(0.015)
+    return None
+
+
+class HotkeyThread(threading.Thread):
+    """Registriert die Tasten nur, solange PoE2 vorn ist. In anderen Programmen bleiben sie frei."""
+
+    def __init__(self, hotkeys, on_close, overlay_visible, on_error):
+        super().__init__(daemon=True)
+        self.hotkeys, self.on_close = hotkeys, on_close      # hotkeys: [(Taste, Aktion), ...]
+        self.overlay_visible, self.on_error = overlay_visible, on_error
+        self.changed = False
+        self.running = True
+        self.pressed = 0        # Taste der letzten Auslösung, bis sie losgelassen wird
+
+    def set_hotkeys(self, hotkeys):
+        self.hotkeys, self.changed = hotkeys, True
+
+    def _fire(self, action, vk):
+        """Ein Tastendruck löst genau einmal aus. Das Kopieren hebt sonst MOD_NOREPEAT auf, und Halten prüft endlos neu."""
+        if self.pressed == vk and key_down(vk):
+            return
+        self.pressed = vk
+        action(foreground())
+        msg = w.MSG()                           # Wiederholungen, die währenddessen aufgelaufen sind
+        while u32.PeekMessageW(ctypes.byref(msg), None, WM_HOTKEY, WM_HOTKEY, 1):
+            if msg.wParam == 2:
+                self.on_close()
+
+    def run(self):
+        msg = w.MSG()
+        active, failed, esc_on = {}, set(), False
+        while self.running:
+            game = is_game(foreground())
+            if self.changed or (active and not game):
+                for i in active:
+                    u32.UnregisterHotKey(None, i)
+                active = {}
+                if self.changed:
+                    failed, self.changed = set(), False
+            if game and not active:
+                for i, (key, action) in enumerate(self.hotkeys, 10):
+                    mods, vk = parse_hotkey(key)
+                    if u32.RegisterHotKey(None, i, mods | MOD_NOREPEAT, vk):
+                        active[i] = action, vk
+                    elif key not in failed:
+                        failed.add(key)
+                        self.on_error(t("{key} ist schon von einem anderen Programm belegt. Bitte andere Taste wählen.", key=key))
+            want_esc = game and self.overlay_visible()
+            if want_esc and not esc_on:
+                esc_on = bool(u32.RegisterHotKey(None, 2, MOD_NOREPEAT, 0x1B))
+            elif not want_esc and esc_on:
+                u32.UnregisterHotKey(None, 2)
+                esc_on = False
+            for _ in range(8):
+                if self.pressed and not key_down(self.pressed):
+                    self.pressed = 0
+                while u32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):
+                    if msg.message == WM_HOTKEY:
+                        if msg.wParam in active:
+                            self._fire(*active[msg.wParam])
+                        elif msg.wParam == 2:
+                            self.on_close()
+                time.sleep(0.012)
+        for i in (2, *active):
+            u32.UnregisterHotKey(None, i)
+
+
+def single_instance():
+    """Auch die alten Namen (bis 0.9.5) belegen, sonst reagieren mehrere Versionen auf dieselbe Taste."""
+    global _mutexes
+    _mutexes, free = [], True
+    for name in ("PoE2PriceChecker", "PoE2PriceCheck", "PoE2Preischeck"):
+        ctypes.set_last_error(0)
+        _mutexes.append(k32.CreateMutexW(None, False, name + os.environ.get("PRICECHECK_INSTANCE", "")))
+        free = free and ctypes.get_last_error() != 183
+    return free
+
+
+def message(text):
+    u32.MessageBoxW(None, text, "PoE2 Price Checker", 0x40)

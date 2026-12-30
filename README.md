@@ -1,0 +1,70 @@
+# PoE2 Price Checker
+
+Free price checker for Path of Exile 2 on Windows. Point at an item, press Alt+E, read the price. No login, no ads.
+
+- **Download and guide:** https://derdiek.de/poe2/en/price-checker/ (deutsch: https://derdiek.de/poe2/price-checker/)
+- **What it does:** copies the item under the mouse, reads the screen once per key press, and gets prices from pathofexile.com
+  and poe.ninja. It does not read the game's memory and sends nothing to derdiek.de.
+- **Run it from source:** Python 3.11 or newer on Windows, no extra packages. Double-click `start.bat`.
+- **Build the exe yourself:** `build.bat` (uses PyInstaller).
+
+Not affiliated with or endorsed by Grinding Gear Games.
+
+---
+
+Preise für Path-of-Exile-2-Items per Hotkey, ohne Anmeldung. Läuft unter Windows mit Python ab 3.11, ohne Zusatzpakete.
+
+## Start
+`start.bat` doppelklicken. Das Spiel muss auf Englisch und im Fenster- oder randlosen Modus laufen.
+
+| Taste | Wirkung |
+|---|---|
+| Alt+E | Item unter der Maus prüfen. Liegt dort keines, Belohnungen im Bild lesen (z. B. Remnant mit offener Liste) |
+| Esc | Fenster schließen |
+
+Alt+E lässt sich im Hauptfenster ändern. Die Tasten sind nur aktiv, wenn das Spiel im Vordergrund ist.
+
+Fenster lassen sich oben am Titel verschieben und erscheinen danach immer dort. Ein Doppelklick auf den Titel stellt die
+automatische Position neben dem Inventar wieder her.
+
+Mehrere Items hintereinander: einfach mit Alt+E weitergehen, ohne auf das Ergebnis zu warten. Unter „Zuletzt geprüft“
+sammeln sich die Preise, ein Klick zeigt die Einzelheiten.
+
+## So wird gesucht
+1. Alle Modifier werden gelesen und mit Abschlag (Standard 10 %) gesucht.
+2. Bei weniger als 3 Treffern lockert das Tool die Suche: erst ohne Nebenwerte (Regeneration, Lichtradius usw.),
+   dann dürfen 1, 2 oder 3 wichtige Modifier fehlen. Ab 5 wichtigen Modifiern beginnt es gleich mit „einer darf fehlen“
+   und sucht nur bei sehr vielen Treffern strenger. Das Fenster nennt die verwendete Stufe.
+3. Elementarwiderstände zählen als Summe. Bei Waffen zählt die DPS, bei Rüstungen der Abwehrwert (mit 20 % Qualität).
+4. Bei Uniques zählen nur Modifier mit Wertebereich, feste Werte sind abgewählt.
+5. Runen, Salbungen und Basiswerte sind abgewählt, lassen sich aber anhaken. Danach „Suchen“ drücken.
+6. Nicht korrumpierte Items werden nur mit nicht korrumpierten verglichen.
+
+Angezeigt werden Mindestpreis, Spanne und mittleres Angebot der bis zu 20 günstigsten Treffer (geladen werden davon höchstens 10, gleichmäßig verteilt). Es sind Angebotspreise,
+keine Verkaufspreise.
+
+Liegt die Mitte unter 1 ex (im Hauptfenster einstellbar, 0 = aus), empfiehlt das Tool „Verschrotten“, sonst „Abwägen“. Nach einer
+gelockerten Suche heißt es „Eher verschrotten“, weil das eigene Item besser sein kann als die Vergleichsitems.
+
+Die Sicherheit (hoch, mittel, niedrig) sinkt bei wenigen Treffern, fehlenden Modifiern, stark streuenden Preisen und alten
+Angeboten. Bei Kursen zählt die gehandelte Menge.
+
+Angebote, die seit über 3 Tagen stehen, sind vermutlich zu teuer. Sie erscheinen grau und zählen nicht für die Mitte, sofern
+es mindestens 3 neuere gibt. Ist schon das günstigste so alt, weist das Tool darauf hin.
+
+## Grenzen
+- Die Trade-Seite erlaubt pro IP rund 30 Suchen in 5 Minuten und 300 in 6 Stunden. Ein Item braucht 1 bis 3 Suchen und einen Abruf. Zusammen erlaubt sich das Tool höchstens 28 Anfragen in 5 Minuten.
+  Andere Preis-Tools zählen mit.
+- Währung, Runen usw. kommen von poe.ninja (Laden beim Start, danach alle 30 Minuten) und zeigen einen Kurs statt einer Spanne.
+
+Kein offizielles Tool, nicht mit Grinding Gear Games verbunden.
+
+## Tests
+`python tests/corpus_check.py` prüft die Modifier-Zuordnung an 130 echten Angeboten.
+`python tests/compare_check.py` prüft den Tooltip-Vergleich an denselben Angeboten.  
+`python tests/limit_check.py` prüft Anfragelimit und Sperren mit nachgebauten Antworten.  
+`python tests/hotkey_check.py` prüft, dass ein Tastendruck nur einmal auslöst.  
+`python tests/i18n_check.py` prüft, ob alle Texte übersetzt sind (`pricecheck/i18n.py`).  
+`python tests/budget_check.py` prüft den Verbrauch je Item mit einem nachgebauten Markt.
+
+`python tests/live_check.py 3 25 42` führt echte Suchen aus.
