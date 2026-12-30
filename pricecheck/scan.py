@@ -14,6 +14,11 @@ class ScanError(Exception):
     pass
 
 
+class Lines(list):
+    """Erkannte Texte in Lesereihenfolge, dazu die Stücke mit Position und die Vergrößerung vor der Erkennung."""
+    raw, scale = (), 1.0
+
+
 class Ocr:
     """Hält einen PowerShell-Prozess offen, damit ein Scan nicht jedes Mal neu starten muss."""
 
@@ -46,22 +51,28 @@ class Ocr:
         r = json.loads(line)
         if r.get("error"):
             raise ScanError(t(r["error"]))
-        return in_order(r.get("lines") or [])
+        out = Lines(in_order(r.get("lines") or []))
+        out.raw, out.scale = r.get("lines") or [], r.get("scale") or 1.0
+        return out
 
     def stop(self):
         if self.proc and self.proc.poll() is None:
             self.proc.stdin.close()
 
 
-def in_order(lines):
-    """Erkannte Zeilen so sortieren, wie man sie liest: von oben nach unten, auf gleicher Höhe von links."""
+def _rows(lines):
     rows = []
     for l in sorted(lines, key=lambda l: l["y"]):
         if rows and l["y"] - rows[-1][0]["y"] < max(l["h"], rows[-1][0]["h"]) * 0.6:
             rows[-1].append(l)
         else:
             rows.append([l])
-    return [l["t"] for row in rows for l in sorted(row, key=lambda l: l["x"])]
+    return [sorted(row, key=lambda l: l["x"]) for row in rows]
+
+
+def in_order(lines):
+    """Erkannte Zeilen so sortieren, wie man sie liest: von oben nach unten, auf gleicher Höhe von links."""
+    return [l["t"] for row in _rows(lines) for l in row]
 
 
 def _norm(s):
@@ -94,15 +105,43 @@ def _closest(text, keys):
     return text if text in keys else next(iter(difflib.get_close_matches(text, keys, 1, 0.86)), None)
 
 
+def _stones(gems, german):
+    names = {_norm(de): en for de, en in (german or {}).items() if en in gems}
+    names.update({_norm(n): n for n in gems})
+    return names
+
+
+# Eigene Zeile "Level: 17". "Requires: Level 72" ist das Charakterlevel und darf nicht passen, daher der Doppelpunkt.
+LEVEL = re.compile(r"^\s*(?:Level|Stufe)\s*[:;.]\s*([\dIlO|]{1,2})\s*$", re.I)
+
+
+def hovered_gem(lines, point, gems, german=None):
+    """-> (Name, Level) der Gemme in der Zeile unter der Maus. Level 0, wenn kein Fenster mit Level zu sehen ist.
+    Der Name kommt aus der Liste, denn den verzierten Titel des Fensters erkennt Windows nicht zuverlässig."""
+    y, best = point[1] * lines.scale, None
+    stones = _stones(set(gems), german)
+    for row in _rows(lines.raw):
+        for l, after in zip(row, row[1:] + [None]):
+            m = GEM.match(l["t"])
+            name = m and (m[1] or after and after["t"])         # "Skill:" und Name können getrennt erkannt sein
+            if name and (key := _closest(_norm(name), stones)):
+                away = abs(l["y"] + l["h"] / 2 - y)
+                if away < 1.7 * l["h"] and (not best or away < best[0]):
+                    best = away, stones[key]
+    if not best:
+        return None
+    levels = {int(m[1].translate(str.maketrans("IlO|", "1101"))) for l in lines.raw if (m := LEVEL.match(l["t"]))}
+    level = levels.pop() if len(levels) == 1 else 0             # mehrdeutig: lieber keines als ein falsches
+    return best[1], level if level <= 40 else 0
+
+
 def find_items(lines, ids, german=None, gems=()):
     """-> [(Name, Menge)] für jede Zeile, die im Wesentlichen aus einem bekannten Item-Namen besteht.
     Menge 0: ein Haufen unbekannter Größe ("Verisium Pile"). gems: Gemmen, sie zählen nur mit "Skill:" oder ähnlichem davor."""
     german = german or {}
     names = {_norm(de): en for de, en in german.items() if en in ids}
     names.update({_norm(n): n for n in ids if n})
-    gems = set(gems)
-    stones = {_norm(de): en for de, en in german.items() if en in gems}
-    stones.update({_norm(n): n for n in gems})
+    stones = _stones(set(gems), german)
     keys = list(names)
     out = []
     for line in _join(lines):

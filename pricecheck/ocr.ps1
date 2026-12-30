@@ -28,7 +28,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $bmp = Wait-Op ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
         $res = Wait-Op ($engine.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])
         $bmp.Dispose(); $ms.Dispose()
-        [Console]::WriteLine((ConvertTo-Json -Compress @{ lines = @($res.Lines | ForEach-Object {
+        [Console]::WriteLine((ConvertTo-Json -Compress @{ scale = $f; lines = @($res.Lines | ForEach-Object {
             $b = @($_.Words)[0].BoundingRect; @{ t = $_.Text; x = [int]$b.X; y = [int]$b.Y; h = [int]$b.Height } }) }))
     } catch { [Console]::WriteLine((ConvertTo-Json -Compress @{ error = "$($_.Exception.Message)" })) }
 }

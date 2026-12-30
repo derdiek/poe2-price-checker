@@ -392,8 +392,14 @@ class App:
             prices = self.prices
             if not prices:
                 raise scan.ScanError(t("Kurse werden noch geladen."))
-            prices.ready(12)
             gems = self.parser.gems
+            gem = None
+            if isinstance(lines, scan.Lines):
+                gem = scan.hovered_gem(lines, (cur[0] - rect[0], cur[1] - rect[1]), gems, self.parser.german.items)
+            if gem and gem[1]:                      # Fenster der Gemme ist offen: genau sie mit diesem Level suchen
+                self.post(self.check_gem, *gem, (rect, cur, hwnd))
+                return
+            prices.ready(12)
             hits, local = (scan.find_items(lines, prices.ids, g, gems) for g in (None, self.parser.german.items))
             if len(local) != len(hits):
                 self.german_game = len(local) > len(hits)
@@ -401,7 +407,7 @@ class App:
             self.scan_no += 1
             self.found = found, prices, (rect, cur, hwnd)
             self.post(self.prices_win.show_scan, *self.found)
-            self._offers(self.scan_no, AUTO)
+            self._offers(self.scan_no, AUTO, gem and gem[0])
         except Exception as e:
             self.post(self.set_status, t("Scan fehlgeschlagen: {e}", e=e), True)
             self.post(self.prices_win.show_scan, None, self.prices, (rect, cur, hwnd), str(e))
@@ -411,11 +417,11 @@ class App:
         found, prices, _ = self.found
         return list(dict.fromkeys(n for n, _, v in found if not v and not prices.offer(n)))
 
-    def _offers(self, no, count):
+    def _offers(self, no, count, first=None):
         """Marktpreise für Belohnungen ohne Kurs nachladen. Jede ist eine Suche, daher begrenzt."""
         self.looking = True
         try:
-            for name in self.unpriced()[:count]:
+            for name in sorted(self.unpriced(), key=lambda n: n != first)[:count]:      # die unter der Maus zuerst
                 if no != self.scan_no or not self.prices_win.visible and count > AUTO:
                     break
                 try:
@@ -444,6 +450,15 @@ class App:
 
     def from_clipboard(self):
         self.check_text(win.get_clipboard() or "", None)
+
+    def check_gem(self, name, level, place):
+        """Gemme aus der Belohnungsliste mit dem Level aus ihrem Fenster prüfen."""
+        self.item = self.parser.parse(f"Item Class: Skill Gems\nRarity: Gem\n{name}\n--------\nLevel: {level}")
+        if self.german_game:
+            self.item.shown_name = self.item.shown_base = self.local_name(name)
+        self.prices_win.hide()
+        self.overlay.show_item(self.item, place)
+        self.search()
 
     def check_text(self, text, place):
         if not self.parser:

@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.20 (Testversion)
+PoE2 Price Checker 0.9.21 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.20.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.21.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
@@ -17,6 +17,8 @@ Alt+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne Wart
        den Marktpreis selbst, den Rest per Knopf "Fehlende Preise suchen". Jede Gemme
        zählt als eine Suche, die Preise bleiben 6 Stunden gespeichert. Das Level steht nicht
        in der Liste, der Preis ist deshalb nur ein grober Richtwert.
+       Genauer: Maus auf den Skill, bis sein Fenster mit dem Level erscheint, dann Alt+E.
+       Das Tool sucht dann nur diese Gemme mit diesem Level.
 Esc    Fenster schließen.
 Wie sich das Fenster schließt, wählst du im Hauptfenster unter "Preisfenster schließen":
 - Nach Zeit (Voreinstellung): Es ist halbtransparent und schließt sich 3 Sekunden nach dem Ergebnis.
