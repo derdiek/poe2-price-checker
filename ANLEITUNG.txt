@@ -45,3 +45,7 @@ GUT ZU WISSEN
 - Einstellungen liegen in %LOCALAPPDATA%\PoE2PriceChecker. Zum Entfernen exe und diesen Ordner löschen.
 
 Kein offizielles Tool, nicht mit Grinding Gear Games verbunden.
+
+LIZENZ
+Freie Software unter der GNU GPL 3, ohne jede Gewähr. Der Lizenztext liegt in LICENSE.txt.
+Quellcode: https://github.com/derdiek/poe2-price-checker

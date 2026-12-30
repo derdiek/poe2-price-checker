@@ -46,3 +46,7 @@ GOOD TO KNOW
 - Settings are stored in %LOCALAPPDATA%\PoE2PriceChecker. To remove the tool, delete the exe and this folder.
 
 Not an official tool, not affiliated with Grinding Gear Games.
+
+LICENSE
+Free software under the GNU GPL 3, without any warranty. See LICENSE.txt for the full text.
+Source code: https://github.com/derdiek/poe2-price-checker
