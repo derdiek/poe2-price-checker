@@ -8,6 +8,16 @@ Free price checker for Path of Exile 2 on Windows. Point at an item, press Alt+E
 - **Run it from source:** Python 3.11 or newer on Windows, no extra packages. Double-click `start.bat`.
 - **Build the exe yourself:** `build.bat` (uses PyInstaller).
 
+## License
+Copyright (C) 2026 derdiek
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License,
+version 3, as published by the Free Software Foundation. It comes without any warranty. See [LICENSE](LICENSE).
+If you pass on a changed version, you have to share its source code under the same license.
+
+The item, stat and currency lists in `pricecheck/seed` and the sample items in `tests/corpus.json` come from the official trade site.
+They belong to Grinding Gear Games and are not covered by this license.
+
 Not affiliated with or endorsed by Grinding Gear Games.
 
 ---
