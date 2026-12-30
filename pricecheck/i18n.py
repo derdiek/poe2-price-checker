@@ -10,6 +10,10 @@ EN = {
     "Noch etwa {n} Prüfungen frei.": "About {n} checks left.",
     "Keine Prüfung mehr frei, weiter in {t}.": "No checks left, continues in {t}.",
     "{what} Dauert schon {n} s.": "{what} {n} s so far.",
+    "Suche Marktpreise …": "Searching market prices …",
+    "Fehlende Preise suchen ({n})": "Search missing prices ({n})",
+    "keine Angebote": "no listings",
+    "pro Stück, Menge unbekannt": "each, amount unknown",
     "Preisfenster schließen": "Close price window",
     "Nach Zeit": "After a time",
     "Beim Loslassen von {key}": "When releasing {key}",
@@ -97,7 +101,7 @@ EN = {
     "fehlt": "missing", "Weitere Werte": "Other values", "● = danach wird gesucht": "● = included in the search",
     "Maus auf ein Angebot: Werte im Vergleich": "Hover over a listing to compare its values",
     # Preisliste und Scan
-    "{p} / Stück": "{p} each", "kaum gehandelt": "rarely traded", "Marktangebot": "market listing", "kein Kurs": "no rate",
+    "{p} / Stück": "{p} each", "kaum gehandelt": "rarely traded", "Marktangebot": "market listing", "Marktangebot, Level unbekannt": "market listing, level unknown", "kein Kurs": "no rate",
     "Belohnungen im Bild": "Rewards on screen", "Preisliste": "Price list",
     "Punkt = Sicherheit: grün hoch, gelb mittel, rot niedrig. Ausrüstung und Uniques haben hier keinen Kurs.":
         "Dot = confidence: green high, yellow medium, red low. Gear and uniques have no rate here.",

@@ -170,6 +170,7 @@ class Parser:
         self.german, self.shown = German(), {}
         self.stats = StatIndex(stats)
         self.bases = {}
+        self.gems = {e["type"] for g in items["result"] if g["id"] == "gem" for e in g["entries"]}
         for group in items["result"]:
             for e in group["entries"]:
                 self.bases.setdefault(e["type"], group["id"])

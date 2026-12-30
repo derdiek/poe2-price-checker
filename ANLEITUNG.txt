@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.19 (Testversion)
+PoE2 Price Checker 0.9.20 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.19.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.20.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
@@ -13,6 +13,10 @@ Alt+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne Wart
        Am Remnant mit offener Belohnungsliste zeigt Alt+E die Kurse der Belohnungen
        in derselben Reihenfolge, das Wertvollste in Grün.
        Die Maus bleibt dabei einfach im Remnant.
+       Skill- und Support-Gemmen haben keinen Kurs. Für die ersten drei sucht das Tool
+       den Marktpreis selbst, den Rest per Knopf "Fehlende Preise suchen". Jede Gemme
+       zählt als eine Suche, die Preise bleiben 6 Stunden gespeichert. Das Level steht nicht
+       in der Liste, der Preis ist deshalb nur ein grober Richtwert.
 Esc    Fenster schließen.
 Wie sich das Fenster schließt, wählst du im Hauptfenster unter "Preisfenster schließen":
 - Nach Zeit (Voreinstellung): Es ist halbtransparent und schließt sich 3 Sekunden nach dem Ergebnis.

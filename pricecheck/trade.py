@@ -527,16 +527,15 @@ class Client:
 
     def market_price(self, name, prices):
         """Mittlerer Angebotspreis in Exalted für ein Item ohne Kurs, None ohne Angebote."""
-        hit = prices.market.get(name)
-        if hit and time.time() - hit[0] < prices.REFRESH:
-            return hit[1]
+        if (known := prices.offer(name)) is not None:
+            return known[1]
         with self.lock:
             r = self._search({"status": {"option": "securable"}, "type": name, "stats": [{"type": "and", "filters": []}]})
             found = self._fetch(r, 10) if r["result"] else []
         # Bei Stapeln ist unklar, ob der Preis pro Stück gilt.
         ex = [e for l in found if l["stack"] == 1 and (e := prices.to_ex(l["amount"], l["currency"])) is not None]
         value = ex[len(ex) // 2] if ex else None
-        prices.market[name] = (time.time(), value)
+        prices.keep(name, value)
         return value
 
 
@@ -546,6 +545,7 @@ class Prices:
              "Essences", "UncutGems", "LineageSupportGems", "Idols", "Verisium", "Forgemarks")
 
     REFRESH = 1800
+    OFFER = 6 * 3600         # so lange gilt ein Marktpreis, jede neue Suche geht vom Anfragelimit ab
 
     def __init__(self, league, static):
         self.league = league
@@ -553,9 +553,27 @@ class Prices:
         self.data = {"exalted": 1.0}
         self.units = {}              # gehandelte Stückzahl laut poe.ninja
         self.thin = set()            # kaum gehandelt, der Kurs ist Zufall
-        self.market = {}             # Marktpreise für Items ohne Kurs
+        self.market = {}             # Marktpreise für Items ohne Kurs: Name -> [Zeit, Preis]
+        self.file = CACHE / ("market_" + "".join(c if c.isalnum() else "_" for c in league) + ".json")
+        try:
+            self.market = {n: [float(at), v] for n, (at, v) in json.loads(self.file.read_text("utf8")).items()}
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
         self.loaded = 0.0
         self.lock = threading.Lock()
+
+    def offer(self, name):
+        """Gemerkter Marktpreis -> [Zeit, Preis oder None] oder None, wenn noch nicht oder vor zu langer Zeit gesucht."""
+        hit = self.market.get(name)
+        return hit if hit and 0 <= time.time() - hit[0] < self.OFFER else None
+
+    def keep(self, name, value):
+        self.market[name] = [time.time(), value]
+        try:
+            CACHE.mkdir(exist_ok=True)
+            self.file.write_text(json.dumps({n: h for n, h in self.market.items() if self.offer(n)}), "utf8")
+        except OSError:
+            pass
 
     def refresh(self):
         """Alle Kurse laden, falls älter als 30 Minuten. Bei Ausfall bleiben die alten Kurse gültig."""

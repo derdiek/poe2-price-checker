@@ -75,6 +75,7 @@ Kein offizielles Tool, nicht mit Grinding Gear Games verbunden.
 `python tests/limit_check.py` prüft Anfragelimit und Sperren mit nachgebauten Antworten.  
 `python tests/hotkey_check.py` prüft, dass ein Tastendruck nur einmal auslöst.  
 `python tests/i18n_check.py` prüft, ob alle Texte übersetzt sind (`pricecheck/i18n.py`).  
+`python tests/network_check.py` prüft langsame und gestörte Verbindungen, `python tests/scan_check.py` die Belohnungsliste.  
 `python tests/german_check.py` prüft den deutschen Spielclient mit nachgebauten Texten. Die Zuordnung `pricecheck/seed/de.json`
 baut `tools/build_de.py` aus der Trade-API und den Sprachdaten von
 [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT License, siehe `THIRD-PARTY.txt`).

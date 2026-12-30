@@ -29,6 +29,7 @@ RARITY = {"Normal": "#d0d0d0", "Magic": "#8f8fff", "Rare": "#ffff77", "Unique": 
 FONT = "Segoe UI"
 WIDTH = 500
 HISTORY = 10
+AUTO = 3            # so viele Belohnungen ohne Kurs sucht ein Scan von selbst am Markt
 CLOSE = ("time", "release", "never")
 GRACE = 0.25        # beim Schließen durch Loslassen: Zeit, um mit der Maus ins Fenster zu kommen oder kurz hinauszurutschen
 FEW = 3             # ab so wenigen freien Prüfungen warnt das Preisfenster
@@ -115,7 +116,8 @@ class App:
         self.root.after(30, self._pump)
         self.locked_until = self.scan_no = 0
         self.locked_by_server = True
-        self.german_game = False
+        self.german_game = self.looking = False
+        self.found = [], None, None
         self._tick()
         self._watch()
 
@@ -391,26 +393,50 @@ class App:
             if not prices:
                 raise scan.ScanError(t("Kurse werden noch geladen."))
             prices.ready(12)
-            hits, local = scan.find_items(lines, prices.ids), scan.find_items(lines, prices.ids, self.parser.german.items)
+            gems = self.parser.gems
+            hits, local = (scan.find_items(lines, prices.ids, g, gems) for g in (None, self.parser.german.items))
             if len(local) != len(hits):
                 self.german_game = len(local) > len(hits)
-            found = [(n, q, prices.lookup(n)[1]) for n, q in local]
+            found = [(n, q, prices.lookup(n)[1] or (prices.offer(n) or (0, None))[1]) for n, q in local]
             self.scan_no += 1
-            no, place = self.scan_no, (rect, cur, hwnd)
-            missing = list(dict.fromkeys(n for n, _, v in found if not v))[:3]      # je Item eine Suche, daher begrenzt
-            self.post(self.prices_win.show_scan, found, prices, place)
-            for name in missing:
-                try:
-                    value = self.client.market_price(name, prices)
-                except trade.TradeError:
-                    break
-                if value:
-                    found = [(n, q, value if n == name else v) for n, q, v in found]
-                    self.post(lambda f=found: self.prices_win.show_scan(f, prices, place)
-                              if no == self.scan_no and self.prices_win.visible else None)
+            self.found = found, prices, (rect, cur, hwnd)
+            self.post(self.prices_win.show_scan, *self.found)
+            self._offers(self.scan_no, AUTO)
         except Exception as e:
             self.post(self.set_status, t("Scan fehlgeschlagen: {e}", e=e), True)
             self.post(self.prices_win.show_scan, None, self.prices, (rect, cur, hwnd), str(e))
+
+    def unpriced(self):
+        """Belohnungen des letzten Scans ohne Kurs, für die noch keine Marktsuche lief."""
+        found, prices, _ = self.found
+        return list(dict.fromkeys(n for n, _, v in found if not v and not prices.offer(n)))
+
+    def _offers(self, no, count):
+        """Marktpreise für Belohnungen ohne Kurs nachladen. Jede ist eine Suche, daher begrenzt."""
+        self.looking = True
+        try:
+            for name in self.unpriced()[:count]:
+                if no != self.scan_no or not self.prices_win.visible and count > AUTO:
+                    break
+                try:
+                    value = self.client.market_price(name, self.found[1])
+                except trade.TradeError as e:
+                    self.post(self.prices_win.show_scan, *self.found, "", str(e))
+                    break
+                if no != self.scan_no:
+                    break
+                found, prices, place = self.found
+                self.found = [(n, q, value if n == name else v) for n, q, v in found], prices, place
+                self.post(lambda f=self.found: self.prices_win.show_scan(*f) if self.prices_win.visible else None)
+        finally:
+            if no == self.scan_no:
+                self.looking = False
+                self.post(lambda: self.prices_win.show_scan(*self.found) if self.prices_win.visible and self.unpriced() == [] else self.prices_win.show_more())
+
+    def more_offers(self):
+        self.looking = True
+        self.prices_win.show_more()
+        threading.Thread(target=self._offers, args=(self.scan_no, 25), daemon=True).start()
 
     def local_name(self, name):
         """Währungsname in der Sprache, in der das Spiel läuft."""
@@ -1215,6 +1241,7 @@ class PriceList(Movable):
         self.search.bind("<KeyRelease>", lambda e: self._filter())
         self.rows = tk.Frame(b, bg=BG)
         self.rows.pack(fill="x", pady=(8, 0))
+        self.more = button(b, "", app.more_offers)
         self.info = label(b, "", DIM, 9, wrap=400)
         self.info.pack(anchor="w", pady=(8, 0))
 
@@ -1228,6 +1255,17 @@ class PriceList(Movable):
 
     def in_use(self):
         return self.game is None                    # von Hand geöffnete Preisliste
+
+    def loading(self):
+        return self.app.looking
+
+    def show_more(self):
+        """Knopf für Belohnungen, deren Marktpreis noch nicht gesucht wurde."""
+        self.more.pack_forget()
+        n = len(self.app.unpriced()) if self.game and self.app.found[1] else 0
+        if n:
+            self.more.config(text=t("Suche Marktpreise …") if self.app.looking else t("Fehlende Preise suchen ({n})", n=n))
+            self.more.pack(fill="x", pady=(8, 0), before=self.info)
 
     def _fill(self, rows, prices, mark_best=False):
         # Kaum gehandelte Kurse sind Zufall und werden nur grün, wenn es nichts Verlässliches gibt.
@@ -1245,15 +1283,19 @@ class PriceList(Movable):
             if thin:
                 hint = t("kaum gehandelt")
             elif value and name in prices.market:
-                hint = t("Marktangebot")
+                hint = t("Marktangebot, Level unbekannt") if name in self.app.parser.gems else t("Marktangebot")
             elif not value and (near := prices.similar(name)):
                 hint = f"{self.app.local_name(near[0])}: {trade.fmt_ex(near[1], prices)}"
+            elif not value and prices.offer(name):
+                hint = t("keine Angebote")
+            if not qty:                             # "Verisium Pile": wie viel darin ist, steht nicht da
+                hint = t("pro Stück, Menge unbekannt")
             shown = self.app.local_name(name)
             label(self.rows, f"{qty}× {shown}" if qty > 1 else shown, GREEN if best else TEXT, 10, best).grid(
                 row=i, column=0, sticky="w", padx=(0, 24))
             if hint:
                 label(self.rows, hint, WARN if thin else DIM, 9).grid(row=i, column=1, sticky="e", padx=(0, 12))
-            label(self.rows, ("≈ " if thin else "") + trade.fmt_ex(value * qty, prices) if value else t("kein Kurs"),
+            label(self.rows, ("≈ " if thin else "") + trade.fmt_ex(value * (qty or 1), prices) if value else t("kein Kurs"),
                   GREEN if best else GOLD if value and not thin else DIM, 10, True).grid(
                 row=i, column=2, sticky="e")
             if value and mark_best:
@@ -1272,7 +1314,7 @@ class PriceList(Movable):
         self.win.lift()
         self.visible = True
 
-    def show_scan(self, found, prices, place, error=""):
+    def show_scan(self, found, prices, place, error="", note=""):
         rect, (cx, cy), self.game = place
         self.since = None
         if not self.visible:
@@ -1281,7 +1323,8 @@ class PriceList(Movable):
         self.title.config(text=t("Belohnungen im Bild"))
         rows = (found or [])[:25]                   # gleiche Reihenfolge wie auf dem Bildschirm
         self._fill(rows, prices, mark_best=True)
-        self.info.config(text=error or (
+        self.show_more()
+        self.info.config(text=error or note or (
             t("Punkt = Sicherheit: grün hoch, gelb mittel, rot niedrig. Ausrüstung und Uniques haben hier keinen Kurs.") if rows
             else t("Keine bekannten Belohnungen erkannt. Die Liste muss offen und lesbar sein.")))
         self._show(cx + 40, cy - 60, rect)
@@ -1290,6 +1333,7 @@ class PriceList(Movable):
 
     def browse(self):
         self.game = None
+        self.more.pack_forget()
         self.title.config(text=t("Preisliste"))
         self.search.pack(fill="x", pady=(8, 0), before=self.rows)
         self.search.delete(0, "end")

@@ -74,13 +74,41 @@ def _norm(s):
 QTY = re.compile(r"^\s*(\d{1,4})\s*[x×]\s+|\s+[x×]\s*(\d{1,4})\s*$|^\s*(\d{1,4})\s+(?=[A-Za-z])", re.I)
 
 
-def find_items(lines, ids, german=None):
-    """-> [(Name, Menge)] für jede Zeile, die im Wesentlichen aus einem bekannten Item-Namen besteht."""
-    names = {_norm(de): en for de, en in (german or {}).items() if en in ids}
-    names.update({_norm(n): n for n in ids if n})
-    keys = list(names)
+# "Skill: Rain of Blades", "Support: Runic Infusion". Der Doppelpunkt wird mal als Strichpunkt oder Punkt gelesen.
+GEM = re.compile(r"^\s*[^\W\d]{4,18}\s*[:;.]\s*(.*)$")
+HEAP = {"pile", "haufen", "stapel"}
+
+
+def _join(lines):
+    """Die Texterkennung trennt "Skill:" manchmal vom Namen, der dann als nächstes Stück folgt."""
     out = []
     for line in lines:
+        if out and (m := GEM.match(out[-1])) and not m[1]:
+            out[-1] += " " + line
+        else:
+            out.append(line)
+    return out
+
+
+def _closest(text, keys):
+    return text if text in keys else next(iter(difflib.get_close_matches(text, keys, 1, 0.86)), None)
+
+
+def find_items(lines, ids, german=None, gems=()):
+    """-> [(Name, Menge)] für jede Zeile, die im Wesentlichen aus einem bekannten Item-Namen besteht.
+    Menge 0: ein Haufen unbekannter Größe ("Verisium Pile"). gems: Gemmen, sie zählen nur mit "Skill:" oder ähnlichem davor."""
+    german = german or {}
+    names = {_norm(de): en for de, en in german.items() if en in ids}
+    names.update({_norm(n): n for n in ids if n})
+    gems = set(gems)
+    stones = {_norm(de): en for de, en in german.items() if en in gems}
+    stones.update({_norm(n): n for n in gems})
+    keys = list(names)
+    out = []
+    for line in _join(lines):
+        if (m := GEM.match(line)) and (key := _closest(_norm(m[1]), stones)) and re.findall(r"\d+", key) == re.findall(r"\d+", _norm(m[1])):
+            out.append((stones[key], 1))
+            continue
         m = QTY.search(line)
         qty = int(next(g for g in m.groups() if g)) if m else 1
         text = _norm(line[:m.start()] + " " + line[m.end():] if m else line)
@@ -92,5 +120,6 @@ def find_items(lines, ids, german=None):
             key = max(inside, key=len) if inside else next(iter(difflib.get_close_matches(text, keys, 1, 0.86)), None)
         # Stufen ("Level 12") müssen exakt stimmen, sonst wäre der Preis ein anderer.
         if key and re.findall(r"\d+", key) == re.findall(r"\d+", text):
-            out.append((names[key], max(qty, 1)))
+            heap = not m and HEAP & (set(text.split()) - set(key.split()))
+            out.append((names[key], 0 if heap else max(qty, 1)))
     return out
