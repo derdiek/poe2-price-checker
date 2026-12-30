@@ -15,7 +15,7 @@ from .paths import DATA
 
 CONFIG = DATA / "config.json"
 DEFAULTS = {"league": "", "hotkey": "Alt+E", "discount": 10, "status": "securable", "base_only": False,
-            "scrap_below": 1.0, "hide_after": 3.0, "language": "", "positions": {}, "config_version": 2}
+            "scrap_below": 1.0, "close": "time", "hide_after": 3.0, "language": "", "positions": {}, "config_version": 2}
 STATUS = {"Sofortkauf": "securable", "Sofortkauf + Handel": "available", "Alle (auch offline)": "any"}
 DISCOUNTS = (0, 5, 10, 15, 20, 25, 30, 40, 50)
 
@@ -28,6 +28,8 @@ RARITY = {"Normal": "#d0d0d0", "Magic": "#8f8fff", "Rare": "#ffff77", "Unique": 
 FONT = "Segoe UI"
 WIDTH = 500
 HISTORY = 10
+CLOSE = ("time", "release", "never")
+GRACE = 0.25        # beim Schließen durch Loslassen: Zeit, um mit der Maus ins Fenster zu kommen oder kurz hinauszurutschen
 FEW = 3             # ab so wenigen freien Prüfungen warnt das Preisfenster
 FADED = 0.75        # Deckkraft, solange die Maus nicht im Fenster ist
 
@@ -38,6 +40,8 @@ def load_config():
     try:
         saved = json.loads(CONFIG.read_text("utf8"))
         cfg.update({k: v for k, v in saved.items() if k in DEFAULTS})
+        if "close" not in saved and saved.get("hide_after") == 0:       # bis 0.9.16 stand 0 für „bleibt offen“
+            cfg["close"] = "never"
         # Bis 0.9.6 war Alt+D Standard. D ist bei WASD-Steuerung eine Lauftaste und schließt die Truhe.
         if "config_version" not in saved and str(cfg["hotkey"]).replace(" ", "").lower() == "alt+d":
             cfg["hotkey"] = DEFAULTS["hotkey"]
@@ -52,8 +56,10 @@ def load_config():
                         if isinstance(v, list) and len(v) == 2 and all(isinstance(n, int) for n in v)}
     if not isinstance(cfg["scrap_below"], (int, float)) or not 0 <= cfg["scrap_below"] < 1e6:
         cfg["scrap_below"] = DEFAULTS["scrap_below"]
-    if not isinstance(cfg["hide_after"], (int, float)) or not 0 <= cfg["hide_after"] <= 60:
+    if not isinstance(cfg["hide_after"], (int, float)) or not 0 < cfg["hide_after"] <= 60:
         cfg["hide_after"] = DEFAULTS["hide_after"]
+    if cfg["close"] not in CLOSE:
+        cfg["close"] = DEFAULTS["close"]
     if cfg["discount"] not in DISCOUNTS:
         cfg["discount"] = DEFAULTS["discount"]
     if cfg["status"] not in STATUS.values():
@@ -179,12 +185,20 @@ class App:
         self.scrap.grid(row=5, column=1, sticky="ew", pady=3)
         for ev in ("<Return>", "<FocusOut>"):
             self.scrap.bind(ev, lambda _: self._scrap_changed())
-        label(r, t("Schließen nach (Sek.)")).grid(row=6, column=0, sticky="w", padx=(0, 14), pady=3)
-        self.hide_after = entry(r, 14)
+        label(r, t("Preisfenster schließen")).grid(row=6, column=0, sticky="nw", padx=(0, 14), pady=5)
+        f = tk.Frame(r, bg=BG)
+        f.grid(row=6, column=1, sticky="ew", pady=3)
+        f.columnconfigure(0, weight=1)
+        self.close = ttk.Combobox(f, state="readonly", width=22)
+        self.close.grid(row=0, column=0, columnspan=2, sticky="ew")
+        self.close.bind("<<ComboboxSelected>>", lambda e: self._close_changed())
+        self.close_hint = label(f, "", DIM, 9, wrap=200)
+        self.close_hint.grid(row=1, column=0, sticky="w", pady=(3, 0))
+        self.hide_after = entry(f, 5)
         self.hide_after.insert(0, num(self.cfg["hide_after"]))
-        self.hide_after.grid(row=6, column=1, sticky="ew", pady=3)
         for ev in ("<Return>", "<FocusOut>"):
             self.hide_after.bind(ev, lambda _: self._hide_changed())
+        self._show_close()
         self.base_only = tk.BooleanVar(value=self.cfg["base_only"])
         check(r, t("Nur exakt gleiche Basis vergleichen"), self.base_only, self._base_changed).grid(
             row=7, column=0, columnspan=2, sticky="w", pady=(6, 2))
@@ -244,19 +258,36 @@ class App:
             self.save()
             self.set_status(t("Verschrotten unter {v} ex.", v=num(v)) if v else t("Empfehlung abgeschaltet."))
 
+    def _show_close(self):
+        """Auswahl samt Zusatz: Sekunden bei „Nach Zeit“, sonst eine Erklärung."""
+        key, mode = win.hold_name(self.cfg["hotkey"]), self.cfg["close"]
+        self.close.config(values=[t("Nach Zeit"), t("Beim Loslassen von {key}", key=key), t("Gar nicht")])
+        self.close.current(CLOSE.index(mode))
+        self.close_hint.config(text={"time": t("Sekunden:"), "never": t("Bleibt offen bis Esc oder ✕."),
+                                     "release": t("{key} halten, bis der Preis da ist. Mit der Maus darauf bleibt es offen.", key=key)}[mode])
+        if mode == "time":
+            self.hide_after.grid(row=1, column=1, sticky="e", pady=(3, 0))
+        else:
+            self.hide_after.grid_forget()
+
+    def _close_changed(self):
+        self.cfg["close"] = CLOSE[self.close.current()]
+        self.close.selection_clear()
+        self.save()
+        self._show_close()
+
     def _hide_changed(self):
         try:
             v = float(self.hide_after.get().replace(",", "."))
-            if not 0 <= v <= 60:
+            if not 0 < v <= 60:
                 raise ValueError
         except ValueError:
-            self.set_status(t("Bitte Sekunden von 0 bis 60 eingeben. Bei 0 bleibt das Fenster offen."), True)
+            self.set_status(t("Bitte mehr als 0 und höchstens 60 Sekunden eingeben."), True)
             return
         if v != self.cfg["hide_after"]:
             self.cfg["hide_after"] = v
             self.save()
-            self.set_status(t("Fenster schließt nach {v} s, außer die Maus ist darüber.", v=num(v)) if v
-                            else t("Fenster bleibt offen, bis du es schließt."))
+            self.set_status(t("Fenster schließt nach {v} s, außer die Maus ist darüber.", v=num(v)))
 
     def _base_changed(self):
         self.cfg["base_only"] = self.base_only.get()
@@ -273,6 +304,7 @@ class App:
             return
         self.cfg["hotkey"] = new
         self.save()
+        self._show_close()
         if self.hot:
             self.hot.set_hotkeys(self._hotkeys())
         self._hint()
@@ -484,16 +516,18 @@ class App:
             self.search()
 
     def _watch(self):
-        """Ohne Maus darüber und ohne gehaltene Zusatztaste (Alt bei Alt+E): halbtransparent und nach kurzer Zeit schließen."""
+        """Ohne Maus darüber und ohne gehaltene Zusatztaste (Alt bei Alt+E) je nach Einstellung schließen."""
         self.root.after(60, self._watch)
-        after, now = self.cfg["hide_after"], time.monotonic()
+        mode, now = self.cfg["close"], time.monotonic()
+        after = {"time": self.cfg["hide_after"], "release": GRACE, "never": None}[mode]
         held = win.modifier_down(self.cfg["hotkey"])
         for w in (self.overlay, self.prices_win):
             if not w.visible:
                 continue
             busy = held or w.in_use() or w.hovered() or win.mouse_down() and w.alpha == 1
-            w.fade(1 if busy else FADED)
-            if busy or not after or w.loading():
+            if busy or mode != "release":                   # beim Loslassen gleich zu, ohne vorher zu verblassen
+                w.fade(1 if busy else FADED)
+            if busy or after is None or mode == "time" and w.loading():
                 w.since = None
             elif w.since is None:
                 w.since = now

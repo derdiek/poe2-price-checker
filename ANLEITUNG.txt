@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.16 (Testversion)
+PoE2 Price Checker 0.9.17 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.16.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.17.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
@@ -14,8 +14,12 @@ Alt+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne Wart
        in derselben Reihenfolge, das Wertvollste in Grün.
        Die Maus bleibt dabei einfach im Remnant.
 Esc    Fenster schließen.
-Das Fenster ist halbtransparent und schließt sich 3 Sekunden nach dem Ergebnis von selbst. Mit der Maus
-darauf oder solange du Alt gedrückt hältst (bzw. Strg, wenn dein Shortcut Strg nutzt), ist es voll sichtbar und bleibt offen. Die Zeit ist im Hauptfenster einstellbar, bei 0 schließt nur Esc.
+Wie sich das Fenster schließt, wählst du im Hauptfenster unter "Preisfenster schließen":
+- Nach Zeit (Voreinstellung): Es ist halbtransparent und schließt sich 3 Sekunden nach dem Ergebnis.
+- Beim Loslassen von Alt: Alt+E drücken und Alt halten, bis der Preis da ist. Nach dem Loslassen ist es zu.
+- Gar nicht: Es bleibt offen bis Esc oder ✕.
+Mit der Maus darauf oder solange du Alt hältst, ist es immer voll sichtbar und bleibt offen.
+Nutzt dein Shortcut Strg, gilt Strg statt Alt.
 Schon geschlossen? "Letztes Ergebnis zeigen" im Hauptfenster holt es zurück.
 Die Taste ist im Hauptfenster änderbar. Wer mit W, A, S, D läuft, sollte keine Kombination mit
 diesen Tasten wählen: Die Figur kann dann loslaufen und die Truhe schließt sich.

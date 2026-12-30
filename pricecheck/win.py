@@ -121,11 +121,21 @@ def key_down(vk):
     return bool(u32.GetAsyncKeyState(vk) & 0x8000)
 
 
+def _hold_keys(hotkey):
+    """Taste zum Offenhalten: die Zusatztaste der Kombination, bei F-Tasten ohne Zusatz die Taste selbst oder Alt."""
+    mods, vk = parse_hotkey(hotkey)
+    names = [n for n in ("ctrl", "alt") if mods & MOD[n]] or (["shift"] if mods else [])
+    return names, vk
+
+
 def modifier_down(hotkey):
-    """Wird die Zusatztaste der Kombination gehalten? Alt bei Alt+E, Strg bei Ctrl+E, ohne Zusatztaste Alt."""
-    mods, _ = parse_hotkey(hotkey)
-    names = [n for n in ("alt", "ctrl") if mods & MOD[n]] or (["shift"] if mods else ["alt"])
-    return any(key_down(VK[n]) for n in names)
+    names, vk = _hold_keys(hotkey)
+    return any(key_down(VK[n]) for n in names) if names else key_down(vk) or key_down(VK["alt"])
+
+
+def hold_name(hotkey):
+    names, _ = _hold_keys(hotkey)
+    return "+".join({"ctrl": t("Strg"), "alt": "Alt", "shift": t("Umschalt")}[n] for n in names) or hotkey.strip().upper()
 
 
 def mouse_down():

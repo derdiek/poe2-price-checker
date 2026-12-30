@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.16 (test version)
+PoE2 Price Checker 0.9.17 (test version)
 
 START
-1. Run PoE2PriceChecker-0.9.16.exe. No installation or login needed.
+1. Run PoE2PriceChecker-0.9.17.exe. No installation or login needed.
    The file is not signed, so Windows may show a SmartScreen warning.
    Please download it from derdiek.de only.
 2. Choose your league and, if needed, the language (Deutsch/English).
@@ -15,8 +15,12 @@ Alt+E  Check the item under the mouse. You can check several items in a row with
        in the same order, the most valuable one in green.
        Just keep the mouse inside the remnant.
 Esc    Close the window.
-The window is semi-transparent and closes by itself 3 seconds after the result. With the mouse over it,
-or while you hold Alt (or Ctrl if your hotkey uses Ctrl), it is fully visible and stays open. You can change the time in the main window, at 0 only Esc closes it.
+How the window closes is up to you, see "Close price window" in the main window:
+- After a time (default): it is semi-transparent and closes 3 seconds after the result.
+- When releasing Alt: press Alt+E and hold Alt until the price is shown. Releasing it closes the window.
+- Never: it stays open until Esc or ✕.
+With the mouse over it, or while you hold Alt, it is always fully visible and stays open.
+If your hotkey uses Ctrl, hold Ctrl instead of Alt.
 Already closed? "Show last result" in the main window brings it back.
 You can change the hotkey in the main window. If you move with W, A, S, D, avoid combinations
 with these keys: your character may start walking, which closes the stash.
