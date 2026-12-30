@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.24 (Testversion)
+PoE2 Price Checker 0.9.25 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.24.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.25.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.

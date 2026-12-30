@@ -25,7 +25,7 @@ def to_german(t):
     secs, out, miss = t.split("\n--------\n"), [], []
     head = secs[0].split("\n"); names = head[2:]
     base = next((b for b in P.bases_long if b in names[-1]), names[-1]); d = names[-1].replace(base, G.name(base))
-    uni = {v[0]: k for k, v in G.uniques.items()}
+    uni = {u[0]: k for k, v in G.uniques.items() for u in v}
     out.append(["Gegenstandsklasse: Egal", "Seltenheit: " + RAR[head[1][8:]]] + [uni.get(n, n) for n in names[:-1]] + [d])
     for s in secs[1:]:
         ls, new, i = s.split("\n"), [], 0

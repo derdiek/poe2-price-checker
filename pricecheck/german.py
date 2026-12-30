@@ -136,7 +136,10 @@ class German:
         name_de = names[0] if names else ""
         en_names = []
         if len(names) > 1:
-            unique, bases = self.uniques.get(names[0], (names[0], [])) if rarity == "Unique" else (names[0], [])
+            unique, bases = names[0], []
+            if rarity == "Unique" and (same := self.uniques.get(names[0])):     # die Basis entscheidet, "Atziris Verachtung" gibt es zweimal
+                fits = lambda u: base in u[1] or any(self.name(b) == base_de for b in u[1])
+                unique, bases = next((u for u in same if fits(u)), same[0])
             en_names.append(unique)
             if base not in bases:                   # ein deutscher Name steht für zwei Basen
                 base = next((b for b in bases if self.name(b) == base_de), base)

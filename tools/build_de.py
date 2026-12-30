@@ -64,14 +64,26 @@ st = {e["id"]: e["text"] for g in load(SEED / "static.json")["result"] for e in 
 for g in load(D / "de/static.json")["result"]:
     for e in g["entries"]:
         if e["id"] in st: name(e["text"], st[e["id"]], True)
-uniques = {}
+uniques = {}                                                 # deutscher Name -> [[englischer Name, [Basen]], ...], denn manche teilen sich einen
+RENAMED = {"Brynabas": "Byrnabas", "The Immortan": "The Road Warrior", "Splinter of Loratta": "Splinter of Lorrata"}      # heißen auf der Trade-Seite anders
 for x in rows:
     if x["namespace"] == "UNIQUE" and x.get("name"):
-        u = uniques.setdefault(x["name"], [x["refName"], []])
+        x["refName"] = RENAMED.get(x["refName"], x["refName"])
+        same = uniques.setdefault(x["name"], [])
+        u = next((u for u in same if u[0] == x["refName"]), None)
+        if not u: same.append(u := [x["refName"], []])
         if (b := x["unique"].get("base")) and b not in u[1]: u[1].append(b)
+# Fehlen in den Sprachdaten, von Hand aus der deutschen und englischen Item-Liste der Trade-Seite zugeordnet.
+for de, eng in {"Der beißende Sturm": "The Biting Gale", "Eshteras Weg": "Eshtera's Path", "Gelübde der Absolution": "Pledge of Absolution",
+                "Geschmolzene Lehre": "Molten Tenet", "Hörner von Brynden": "Horns of Brynden", "Naomas Gelübde": "Vow of Naoma",
+                "Safrins Entschlossenheit": "Safrin's Resolve", "Träumerei": "Reverie", "Zaidas Langlebigkeit": "Zaida's Longevity"}.items():
+    bases = [e["type"] for g in load(SEED / "items.json")["result"] for e in g["entries"] if e.get("name") == eng]
+    if bases and not any(u[0] == eng for u in uniques.get(de, [])):
+        uniques.setdefault(de, []).append([eng, bases])
 out = {"stats": [r for v in stats.values() for r in v], "items": items, "uniques": uniques, "classes": cats, "also": also}
 (SEED / "de.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), "utf8")
 print("Vorlagen", len(out["stats"]), "übersprungen", skipped, "mehrdeutig", sum(len({r[1] for r in v}) > 1 for v in stats.values()),
       "| Namen", len(items), "mehrdeutig", len(double), sorted(double)[:12], "| Uniques", len(uniques), "| Klassen", len(cats))
+print("gleicher deutscher Name:", {de: u for de, u in uniques.items() if len(u) > 1})
 missing = [i for i, e in en.items() if "option" not in e and SUFFIX.sub("", e["text"]) not in {r[1] for r in out["stats"]}]
 print("ohne deutsche Vorlage", len(missing), [en[i]["text"] for i in missing[:5]])
