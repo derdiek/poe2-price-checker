@@ -9,6 +9,7 @@ from datetime import datetime
 from tkinter import ttk
 
 from . import compare as cmp, i18n, scan, trade, win
+from .german import is_german
 from .i18n import decimal, t
 from .item import PROP_LABEL, ParseError, Parser
 from .paths import DATA
@@ -114,6 +115,7 @@ class App:
         self.root.after(30, self._pump)
         self.locked_until = self.scan_no = 0
         self.locked_by_server = True
+        self.german_game = False
         self._tick()
         self._watch()
 
@@ -382,7 +384,10 @@ class App:
             if not prices:
                 raise scan.ScanError(t("Kurse werden noch geladen."))
             prices.refresh()
-            found = [(n, q, prices.lookup(n)[1]) for n, q in scan.find_items(lines, prices.ids)]
+            hits, local = scan.find_items(lines, prices.ids), scan.find_items(lines, prices.ids, self.parser.german.items)
+            if len(local) != len(hits):
+                self.german_game = len(local) > len(hits)
+            found = [(n, q, prices.lookup(n)[1]) for n, q in local]
             self.scan_no += 1
             no, place = self.scan_no, (rect, cur, hwnd)
             missing = list(dict.fromkeys(n for n, _, v in found if not v))[:3]      # je Item eine Suche, daher begrenzt
@@ -400,6 +405,10 @@ class App:
             self.post(self.set_status, t("Scan fehlgeschlagen: {e}", e=e), True)
             self.post(self.prices_win.show_scan, None, self.prices, (rect, cur, hwnd), str(e))
 
+    def local_name(self, name):
+        """Währungsname in der Sprache, in der das Spiel läuft."""
+        return self.parser.german.name(name) if self.german_game and self.parser else name
+
     def from_clipboard(self):
         self.check_text(win.get_clipboard() or "", None)
 
@@ -411,7 +420,11 @@ class App:
             self.item = self.parser.parse(text)
         except ParseError as e:
             self.set_status(str(e), True)
+            if place:
+                self.overlay.hide()
+                self.prices_win.show_scan(None, self.prices, place, str(e))
             return
+        self.german_game = is_german(text)
         if place:
             self.prices_win.hide()
         self.overlay.show_item(self.item, place)
@@ -766,14 +779,14 @@ class Tooltip:
             return
         g = self._grid()
         for i, m in enumerate(item.mods):
-            text = (f"{t(m.text)}: {num(m.value)}" if m.kind in ("prop", "pseudo") else m.text).replace("\n", " / ")
+            text = (f"{t(m.text)}: {num(m.value)}" if m.kind in ("prop", "pseudo") else m.shown or m.text).replace("\n", " / ")
             label(g, "●" if m.enabled else "", GOLD, 8).grid(row=i, column=0, sticky="nw", padx=(0, 5))
             label(g, text, TEXT if m.enabled else DIM, 9, wrap=self.WRAP + 90).grid(row=i, column=1, sticky="w")
         label(self.body, t("● = danach wird gesucht"), DIM, 8).pack(anchor="w", pady=(6, 0))
 
 
 def item_bits(item):
-    return [item.base if item.name and item.base != item.title else "", item.rarity,
+    return [item.base_title if item.name and item.base_title != item.title else "", item.rarity,
             f"ilvl {item.ilvl}" if item.ilvl else "", f"Level {item.gem_level}" if item.gem_level else "",
             t("Qualität {q} %", q=item.quality) if item.quality else "", "Corrupted" if item.corrupted else "",
             "Mirrored" if item.mirrored else "", t("nicht identifiziert") if item.unidentified else ""]
@@ -938,7 +951,7 @@ class Overlay(Movable):
             label(g, t("Suche ab"), DIM, 9).grid(row=0, column=2, sticky="e")
         for i, m in enumerate(self.item.mods, 1):
             var = tk.BooleanVar(value=m.enabled)
-            text = (t(m.text) if m.kind in ("prop", "pseudo") else m.text).replace("\n", " / ")
+            text = (t(m.text) if m.kind in ("prop", "pseudo") else m.shown or m.text).replace("\n", " / ")
             extra = [f"T{m.tier}" if m.tier else "", m.kind if m.kind not in ("explicit", "prop", "pseudo") else "", t(m.note)]
             extra = ", ".join(filter(None, extra))
             c = check(g, text + (f"  [{extra}]" if extra else ""), var, fg=TEXT if m.enabled else DIM)
@@ -1007,7 +1020,7 @@ class Overlay(Movable):
             clear.bind("<ButtonRelease-1>", lambda e: self.app.clear_history())
             for i, h in enumerate(old, 2):
                 item = h["item"]
-                name = item.title if item.title == item.base else f"{item.title}, {item.base}"
+                name = item.title if item.title == item.base_title else f"{item.title}, {item.base_title}"
                 text, color = self._brief(h)
                 a = label(g, name if len(name) < 44 else name[:42] + "…", RARITY.get(item.rarity, TEXT), 9, cursor="hand2")
                 b = label(g, text, color, 9, True, cursor="hand2")
@@ -1159,7 +1172,7 @@ class Overlay(Movable):
                 try:
                     m.manual = float(e.get().replace(",", "."))
                 except ValueError:
-                    self.show_error(t("Ungültige Zahl bei: {m}", m=t(m.text)))
+                    self.show_error(t("Ungültige Zahl bei: {m}", m=m.shown or t(m.text)))
                     return
         self.app.search()
 
@@ -1221,8 +1234,9 @@ class PriceList(Movable):
             elif value and name in prices.market:
                 hint = t("Marktangebot")
             elif not value and (near := prices.similar(name)):
-                hint = f"{near[0]}: {trade.fmt_ex(near[1], prices)}"
-            label(self.rows, f"{qty}× {name}" if qty > 1 else name, GREEN if best else TEXT, 10, best).grid(
+                hint = f"{self.app.local_name(near[0])}: {trade.fmt_ex(near[1], prices)}"
+            shown = self.app.local_name(name)
+            label(self.rows, f"{qty}× {shown}" if qty > 1 else shown, GREEN if best else TEXT, 10, best).grid(
                 row=i, column=0, sticky="w", padx=(0, 24))
             if hint:
                 label(self.rows, hint, WARN if thin else DIM, 9).grid(row=i, column=1, sticky="e", padx=(0, 12))
@@ -1277,7 +1291,7 @@ class PriceList(Movable):
             self.info.config(text=t("Kurse werden noch geladen."))
             return
         words = self.search.get().lower().split()
-        hits = [(n, 1, p.data[i]) for n, i in list(p.ids.items()) if i in p.data and all(x in n.lower() for x in words)]
+        hits = [(n, 1, p.data[i]) for n, i in list(p.ids.items()) if i in p.data and all(x in f"{n} {self.app.local_name(n)}".lower() for x in words)]
         hits.sort(key=lambda h: -h[2])
         self._fill(hits[:20], p)
         self.info.config(text=t("{n} Einträge, die 20 teuersten. Tippen zum Eingrenzen.", n=len(hits)) if len(hits) > 20

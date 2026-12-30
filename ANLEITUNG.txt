@@ -1,11 +1,11 @@
-PoE2 Price Checker 0.9.17 (Testversion)
+PoE2 Price Checker 0.9.18 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.17.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.18.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
-3. Das Spiel muss auf Englisch und im Fenster- oder randlosen Modus laufen.
+3. Das Spiel muss auf Deutsch oder Englisch und im Fenster- oder randlosen Modus laufen.
 
 IM SPIEL
 Alt+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne Warten,

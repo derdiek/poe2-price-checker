@@ -2,6 +2,7 @@
 import re
 from dataclasses import dataclass, field
 
+from .german import German, is_german
 from .i18n import t as tr
 
 NUM = r"[+-]?\d+(?:\.\d+)?"
@@ -60,6 +61,7 @@ class Mod:
     minor: bool = False
     note: str = ""
     prop: str = ""
+    shown: str = ""                 # Originaltext bei deutschem Spiel
     fixed: bool = False             # ohne Wertebereich, also bei jedem Exemplar gleich
 
     def bound(self, discount):
@@ -89,10 +91,16 @@ class Item:
     mods: list = field(default_factory=list)
     unknown: list = field(default_factory=list)
     raw: str = ""
+    shown_name: str = ""            # Originalnamen bei deutschem Spiel
+    shown_base: str = ""
 
     @property
     def title(self):
-        return self.name or self.base
+        return self.shown_name or self.name or self.base
+
+    @property
+    def base_title(self):
+        return self.shown_base or self.base
 
 
 def _key(text):
@@ -159,6 +167,7 @@ class StatIndex:
 
 class Parser:
     def __init__(self, stats, items):
+        self.german, self.shown = German(), {}
         self.stats = StatIndex(stats)
         self.bases = {}
         for group in items["result"]:
@@ -168,10 +177,13 @@ class Parser:
 
     # ---------- Kopf und Eigenschaften ----------
     def parse(self, text):
-        text = text.replace("\r\n", "\n").strip()
+        raw = text = text.replace("\r\n", "\n").strip()
+        self.shown, names_de = {}, ("", "")
+        if is_german(text):
+            text, self.shown, *names_de = self.german.translate(text)
         if not text.startswith("Item Class:"):
-            raise ParseError(tr("In der Zwischenablage liegt kein PoE2-Item (Spielsprache muss Englisch sein)."))
-        it = Item(raw=text)
+            raise ParseError(tr("Kein PoE2-Item erkannt. Das Spiel muss auf Deutsch oder Englisch laufen."))
+        it = Item(raw=raw, shown_name=names_de[0], shown_base=names_de[1])
         sections = [[l.rstrip() for l in s.strip("\n").split("\n")] for s in re.split(r"\n-{8}(?=\n|$)", text)]
         head = [l for l in sections[0] if l]
         it.cls = head[0].split(":", 1)[1].strip()
@@ -213,6 +225,8 @@ class Parser:
             it.name, it.base = names[0], names[1]
         else:
             it.base = names[0]
+        if it.rarity == "Currency":
+            return                      # heißt genau so, auch wenn der Name eine Basis enthält
         it.base = re.sub(r"^(Superior|Exceptional) ", "", it.base) if it.base not in self.bases else it.base
         if it.base not in self.bases:
             for b in self.bases_long:      # magische Items: "Crackling Temple Maul of the Brute"
@@ -322,9 +336,12 @@ class Parser:
             if m.ids and m.ids[0] == ids[0] and value is not None and m.value is not None:
                 m.value += value
                 m.text = self._merge_text(m.text, text)
+                if m.shown and (de := self.shown.get(text)):
+                    m.shown = self._merge_text(m.shown, de)
                 m.tier = None
                 return True
-        it.mods.append(Mod(text, kind, value, ids, tier, lower_better=lower, minor=bool(MINOR.search(text))))
+        it.mods.append(Mod(text, kind, value, ids, tier, lower_better=lower, minor=bool(MINOR.search(text)),
+                           shown=self.shown.get(text, "")))
         return True
 
     @staticmethod

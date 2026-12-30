@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import threading
+import unicodedata
 from pathlib import Path
 
 from .i18n import t
@@ -64,16 +65,19 @@ def in_order(lines):
 
 
 def _norm(s):
-    s = s.lower().replace("’", "'").replace("`", "'")
+    s = s.lower().replace("’", "'").replace("`", "'").replace("ß", "ss")
+    s = unicodedata.normalize("NFKD", s)                   # ä -> a: die englische Texterkennung verliert Umlaute ohnehin
+    s = "".join(c for c in s if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' ]", " ", s)).strip()
 
 
 QTY = re.compile(r"^\s*(\d{1,4})\s*[x×]\s+|\s+[x×]\s*(\d{1,4})\s*$|^\s*(\d{1,4})\s+(?=[A-Za-z])", re.I)
 
 
-def find_items(lines, ids):
+def find_items(lines, ids, german=None):
     """-> [(Name, Menge)] für jede Zeile, die im Wesentlichen aus einem bekannten Item-Namen besteht."""
-    names = {_norm(n): n for n in ids if n}
+    names = {_norm(de): en for de, en in (german or {}).items() if en in ids}
+    names.update({_norm(n): n for n in ids if n})
     keys = list(names)
     out = []
     for line in lines:

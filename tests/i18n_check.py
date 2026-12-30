@@ -5,7 +5,7 @@ R = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R)); sys.stdo
 from pricecheck.i18n import EN
 from pricecheck import app, item
 bad = []; used = set()
-for f in [R/"main.pyw", *(R/"pricecheck").glob("*.py")]:
+for f in [R/"main.pyw", *(f for f in (R/"pricecheck").glob("*.py") if f.name != "german.py")]:
     if f.name == "i18n.py": continue
     tree = ast.parse(f.read_text("utf8")); inside = set()
     for n in ast.walk(tree):

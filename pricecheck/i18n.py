@@ -121,8 +121,8 @@ EN = {
     "nur {n} Treffer": "only {n} results", "1 Modifier fehlt": "1 modifier missing", "{n} Modifier fehlen": "{n} modifiers missing",
     "Preise streuen stark": "prices vary widely", "meist alte Angebote": "mostly old listings",
     # Items
-    "In der Zwischenablage liegt kein PoE2-Item (Spielsprache muss Englisch sein).":
-        "The clipboard holds no PoE2 item (game language must be English).",
+    "Kein PoE2-Item erkannt. Das Spiel muss auf Deutsch oder Englisch laufen.":
+        "No PoE2 item recognised. The game must run in German or English.",
     "Item-Name fehlt im kopierten Text.": "The copied text has no item name.",
     "DPS gesamt": "Total DPS", "Physische DPS": "Physical DPS", "Elementare DPS": "Elemental DPS", "Rüstung": "Armour",
     "Ausweichen": "Evasion", "Energieschild": "Energy Shield", "Blockchance": "Block chance",

@@ -235,7 +235,7 @@ def copy_item(timeout=0.5):
         if u32.GetClipboardSequenceNumber() != seq:
             time.sleep(0.02)
             text = get_clipboard()
-            if text and text.startswith("Item Class:"):
+            if text and "\n--------" in text.replace("\r", ""):      # Sprache prüft erst der Parser
                 if before is not None:
                     set_clipboard(before)
                 return text

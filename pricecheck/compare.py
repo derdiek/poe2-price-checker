@@ -61,7 +61,7 @@ def elemental_resistance(mods):
 
 def snapshot(mods, discount):
     """Gesuchte Werte festhalten, denn die Auswahl am Item kann sich danach ändern."""
-    return [{"text": m.text, "kind": m.kind, "prop": m.prop, "ids": list(m.ids), "own": m.value, "lower": m.lower_better,
+    return [{"text": m.shown or m.text, "kind": m.kind, "prop": m.prop, "ids": list(m.ids), "own": m.value, "lower": m.lower_better,
              "bound": m.manual if getattr(m, "manual", None) is not None else m.bound(discount)} for m in mods]
 
 

@@ -566,7 +566,7 @@ class Prices:
 
 
 def stack_size(raw):
-    m = re.search(r"^Stack Size: ([\d.,]+)", raw, re.M)
+    m = re.search(r"^(?:Stack Size|Stapelgröße): ([\d.,]+)", raw, re.M)
     return int(re.sub(r"\D", "", m[1])) if m else 1
 
 
