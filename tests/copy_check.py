@@ -28,6 +28,7 @@ g = Game(nth=2); r = run(g); assert r[0] and r[1] < .5 and "erst nach" in r[3][0
 g = Game(delay=.8); r = run(g); assert r[0] and r[1] <= .9, r
 g = Game(plain_only=True); r = run(g); assert r[0] and g.sent[-1] == "Strg+C", (r, g.sent)
 g = Game(nth=2, alt=True); r = run(g); assert r[0] and set(g.sent) == {"Strg+Alt+C"}, (r, g.sent)
+g = Game(plain_only=True, alt=True); r = run(g); assert r[0] and g.sent == ["Strg+Alt+C", "Strg+Alt+C", "Strg+C"] and "mit Strg+C, gehalten: alt" in r[3][0], (r, g.sent)     # Alt bleibt danach gedrückt, prüft run
 g = Game(text=None); r = run(g); assert not r[0] and 1.1 < r[1] < 1.4 and r[2] == 1 and "unverändert" in r[3][0], r
 g = Game(text="kein Item"); r = run(g); assert not r[0] and "ohne Item-Text" in r[3][0], r
 g = Game(text=None); stop = threading.Event(); threading.Timer(.5, stop.set).start(); r = run(g, stop=stop); assert not r[0] and r[1] <= .6 and not r[3], r

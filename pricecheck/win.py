@@ -229,8 +229,9 @@ def _press_copy(details=True, hold=0.0):
     """Strg+Alt+C (mit Affix-Details) oder Strg+C. hold: so lange bleibt C unten, falls das Spiel kurze Drücke verpasst."""
     held = {n: key_down(vk) for n, vk in VK.items()}
     mods = [n for n in (("ctrl", "alt") if details else ("ctrl",)) if not held[n]]
-    down = ([(VK["shift"], True)] if held["shift"] else []) + [(VK[n], False) for n in mods] + [(0x43, False)]
-    up = [(0x43, True)] + [(VK[n], True) for n in reversed(mods)]
+    lift = held["alt"] and not details                  # gehaltenes Alt kurz loslassen, sonst wäre es wieder Strg+Alt+C
+    down = ([(VK["shift"], True)] if held["shift"] else []) + ([(VK["alt"], True)] if lift else []) + [(VK[n], False) for n in mods] + [(0x43, False)]
+    up = [(0x43, True)] + [(VK[n], True) for n in reversed(mods)] + ([(VK["alt"], False)] if lift else [])
     if hold:
         _send(down)
         time.sleep(hold)
@@ -247,15 +248,16 @@ def copy_item(timeout=1.2, on_slow=None, stop=None, log=lambda s: None):
     seq = u32.GetClipboardSequenceNumber()
     start = time.time()
     _press_copy()
-    again = [(0.3, True), (0.65, False)]                # zuletzt ohne Affix-Details
+    held = "+".join(n for n, vk in VK.items() if key_down(vk)) or "keine"
+    used, again = "Strg+Alt+C", [(0.3, True), (0.65, False)]                # zuletzt ohne Affix-Details
     while (gone := time.time() - start) < timeout and not (stop and stop.is_set()):
         if on_slow and gone > 0.12:
             on_slow()
             on_slow = None
         if again and gone > again[0][0]:
             details = again.pop(0)[1]
-            if details or not key_down(VK["alt"]):       # mit gehaltenem Alt wäre es wieder Strg+Alt+C
-                _press_copy(details, 0.04)
+            _press_copy(details, 0.04)
+            used = "Strg+Alt+C, zweiter Versuch" if details else "Strg+C"
         if u32.GetClipboardSequenceNumber() != seq:
             time.sleep(0.02)
             text = get_clipboard()
@@ -263,11 +265,11 @@ def copy_item(timeout=1.2, on_slow=None, stop=None, log=lambda s: None):
                 if before is not None:
                     set_clipboard(before)
                 if gone > 0.3:
-                    log(f"Kopieren: Item erst nach {gone:.1f}s")
+                    log(f"Kopieren: Item erst nach {gone:.1f}s mit {used}, gehalten: {held}")
                 return text
         time.sleep(0.015)
     if not (stop and stop.is_set()):
-        log("Kopieren: kein Item, Zwischenablage " + ("unverändert" if u32.GetClipboardSequenceNumber() == seq else "geändert, aber ohne Item-Text"))
+        log("Kopieren: kein Item, Zwischenablage " + ("unverändert" if u32.GetClipboardSequenceNumber() == seq else "geändert, aber ohne Item-Text") + f", gehalten: {held}")
     return None
 
 
