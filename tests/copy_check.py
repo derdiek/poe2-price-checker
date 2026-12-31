@@ -11,21 +11,24 @@ class Game:
         self.nth, self.delay, self.plain_only, self.text, self.alt = nth, delay, plain_only, text, alt
         win.get_clipboard = lambda: self.clip; win.set_clipboard = self.put; win._send = self.send
         win.key_down = lambda vk: vk in self.down; win.u32 = self
-    alt_up = 0; slow_alt = 0
+    alt_up = 0; slow_alt = 0; alt_down = 0; stuck = False
     def GetClipboardSequenceNumber(self): return self.seq
     def put(self, t): self.clip = t; self.seq += 1
     def send(self, keys):
         for vk, up in keys:
             (self.down.discard if up else self.down.add)(vk)
-            if vk == 0x12 and up: self.alt_up = time.time()
+            if vk == 0x12:
+                if up: self.stuck = self.stuck or bool(self.alt_down) and time.time() - self.alt_down < .034; self.alt_up, self.alt_down = time.time(), 0
+                elif not self.alt: self.alt_down = time.time()
             if vk == 0x43 and not up:
                 self.n += 1; self.sent.append("Strg+Alt+C" if 0x12 in self.down else "Strg+C")
                 if self.n >= self.nth and not (self.plain_only and (0x12 in self.down or time.time() - self.alt_up < self.slow_alt)) and self.text: threading.Timer(self.delay, self.put, [self.text]).start()
 def run(game, **k):
     log, slow, t = [], [], time.time(); r = win.copy_item(on_slow=lambda: slow.append(1), log=log.append, **k); dt = time.time() - t
     assert game.down == ({0x12} if game.alt else set()), ("Taste hängt", game.down)
+    assert not game.stuck, "Alt zu kurz gedrückt, das Spiel hält es für gehalten"
     return r == ITEM, round(dt, 1), len(slow), log
-g = Game(); r = run(g); assert r[0] and r[1] <= .1 and r[2] == 0 and not r[3] and g.sent == ["Strg+Alt+C"] and g.clip == "vorher", (r, g.sent)
+g = Game(); r = run(g); assert r[0] and r[1] <= .2 and r[2] == 0 and not r[3] and g.sent == ["Strg+Alt+C"] and g.clip == "vorher", (r, g.sent)
 g = Game(nth=2); r = run(g); assert r[0] and r[1] < .5 and "erst nach" in r[3][0], (r, g.sent)
 g = Game(delay=.8); r = run(g); assert r[0] and r[1] <= .9, r
 g = Game(plain_only=True); r = run(g); assert r[0] and g.sent[-1] == "Strg+C", (r, g.sent)

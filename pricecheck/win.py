@@ -226,7 +226,7 @@ def set_clipboard(text):
     _clipboard(write)
 
 
-def _press_copy(details=True, hold=0.0, settle=0.08):
+def _press_copy(details=True, hold=0.05, settle=0.08):
     """Strg+Alt+C (mit Affix-Details) oder Strg+C. hold: so lange bleibt C unten, falls das Spiel kurze Drücke verpasst.
     Gehaltenes Alt öffnet im Spiel das Inspect-Fenster. Für Strg+C wird es losgelassen und nach settle Sekunden kopiert."""
     held = {n: key_down(vk) for n, vk in VK.items()}
@@ -237,12 +237,12 @@ def _press_copy(details=True, hold=0.0, settle=0.08):
         time.sleep(settle)
     down = ([(VK["shift"], True)] if held["shift"] else []) + [(VK[n], False) for n in mods] + [(0x43, False)]
     up = [(0x43, True)] + [(VK[n], True) for n in reversed(mods)]
-    if hold:
-        _send(down)
-        time.sleep(hold)
-        _send(up)
-    else:
-        _send(down + up)
+    _send(down)
+    time.sleep(hold)                            # mehrere Bilder lang: in einem Rutsch verpasst das Spiel das Loslassen von Alt
+    _send(up)
+    if "alt" in mods:
+        time.sleep(0.03)
+        _send([(VK["alt"], True)])              # zur Sicherheit noch einmal, sonst bleibt das Inspect-Fenster stehen
     if lift:
         time.sleep(0.02)
         _send([(VK["alt"], False)])
