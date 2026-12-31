@@ -83,3 +83,8 @@ baut `tools/build_de.py` aus der Trade-API und den Sprachdaten von
 `python tests/budget_check.py` prüft den Verbrauch je Item mit einem nachgebauten Markt.
 
 `python tests/live_check.py 3 25 42` führt echte Suchen aus.
+
+## Webversion
+
+`web/` ist eine Seite für den Browser: Item einfügen, Modifier und Bereiche anpassen, fertige Suche auf der Trade-Seite öffnen.
+Sie fragt selbst keine Preise ab. `python tools/build_web.py [Zielordner]` baut die Daten, `python tests/web_check.py` (braucht Node) vergleicht sie mit dem Programm.

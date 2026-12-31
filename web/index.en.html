@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoE2 Item Search in the Browser: Paste an Item, Open the Trade Search</title>
+<meta name="description" content="Paste a copied Path of Exile 2 item, adjust modifiers and ranges, and open the finished search on the official trade site. Nothing to install, made with GeForce Now in mind.">
+<link rel="canonical" href="https://derdiek.de/poe2/en/price-checker/web/">
+<link rel="alternate" hreflang="de" href="https://derdiek.de/poe2/price-checker/web/">
+<link rel="alternate" hreflang="en" href="https://derdiek.de/poe2/en/price-checker/web/">
+<link rel="stylesheet" href="../../../price-checker/web/page.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>PoE2 item search in the browser</h1>
+<p>Copy an item in the game with Ctrl+C, paste it here, open the search on the official trade site.</p>
+<nav><a href="../">Windows program that shows prices</a><a href="../../../price-checker/web/" lang="de" hreflang="de">Deutsch</a></nav>
+</div></header>
+
+<main class="band"><div class="in">
+<label for="text">Copied item</label>
+<textarea id="text" spellcheck="false" autocomplete="off" placeholder="Click here and press Ctrl+V" autofocus></textarea>
+<button type="button" id="clear">Clear</button>
+<div class="opts">
+<label>League<select id="league"></select></label>
+<label>Lower the values by<select id="discount"><option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select></label>
+<label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label>
+</div>
+<div id="msg" class="msg" role="status" hidden></div>
+<noscript><p class="msg">This page needs JavaScript.</p></noscript>
+
+<section id="result" hidden>
+<h2 id="name"></h2><p id="info"></p>
+<p id="baseBox"><label><input type="checkbox" id="base"> Only the base <span id="baseName"></span></label></p>
+<table id="mods"><thead><tr><th>Modifier</th><th class="n">Min</th><th class="n">Max</th><th class="must">Required</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="needBox" class="need"><select id="need" aria-label="How many must match"></select><span id="of"></span></p>
+<p id="one"></p>
+<p id="big" class="msg" hidden></p>
+<div class="go"><a id="go" target="_blank" rel="noopener noreferrer">Search on the trade site</a><button type="button" id="copy">Copy link</button></div>
+</section>
+</div></main>
+
+<section class="band zone"><div class="in">
+<h2>Tips</h2>
+<ul>
+<li><b>No results?</b> Lower the “at least” number by one or lower the values further. Then search again.</li>
+<li><b>Required</b> means no listing may lack this value. It is preset for skill levels, movement speed and Spirit.</li>
+<li><b>Copy more detail:</b> with Ctrl+Alt+C the game also includes tiers and possible values.</li>
+<li>You only see prices on the trade site. They are what sellers ask, the price actually paid can be lower.</li>
+</ul>
+<h2>What happens to the item?</h2>
+<p>The text stays in your browser and is not sent to derdiek.de. Only when you open the search link does pathofexile.com receive the values searched for. Your browser remembers the league, the percentage and the listing type for your next visit.</p>
+</div></section>
+
+<footer class="band"><div class="in">
+<p>Unofficial fan tool, not affiliated with Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</p>
+<details><summary>Licenses</summary>
+<p>The code of this page is licensed under the GPL 3. The German language data is partly derived from <a href="https://github.com/Kvan7/Exiled-Exchange-2">Exiled Exchange 2</a>:</p>
+<pre lang="en">MIT License
+
+Copyright (c) 2020 Alexander Drozdov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+<p><a href="../../../../impressum.html">Legal notice (Impressum)</a> · <a href="../../../../datenschutz.html">Privacy</a></p>
+</div></footer>
+<script src="../../../price-checker/web/item.js"></script>
+<script src="../../../price-checker/web/page.js" data-dir="../../../price-checker/web/"></script>
+</body>
+</html>

@@ -5,3 +5,5 @@ build/
 dist/
 limit.json
 limit.log
+
+web/*.json
