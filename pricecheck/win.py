@@ -225,22 +225,29 @@ def set_clipboard(text):
     _clipboard(write)
 
 
-def _press_copy(details=True, hold=0.0):
-    """Strg+Alt+C (mit Affix-Details) oder Strg+C. hold: so lange bleibt C unten, falls das Spiel kurze Drücke verpasst."""
+def _press_copy(details=True, hold=0.0, settle=0.08):
+    """Strg+Alt+C (mit Affix-Details) oder Strg+C. hold: so lange bleibt C unten, falls das Spiel kurze Drücke verpasst.
+    Gehaltenes Alt öffnet im Spiel das Inspect-Fenster. Für Strg+C wird es losgelassen und nach settle Sekunden kopiert."""
     held = {n: key_down(vk) for n, vk in VK.items()}
     mods = [n for n in (("ctrl", "alt") if details else ("ctrl",)) if not held[n]]
-    lift = held["alt"] and not details                  # gehaltenes Alt kurz loslassen, sonst wäre es wieder Strg+Alt+C
-    down = ([(VK["shift"], True)] if held["shift"] else []) + ([(VK["alt"], True)] if lift else []) + [(VK[n], False) for n in mods] + [(0x43, False)]
-    up = [(0x43, True)] + [(VK[n], True) for n in reversed(mods)] + ([(VK["alt"], False)] if lift else [])
+    lift = held["alt"] and not details
+    if lift:
+        _send([(VK["alt"], True)])
+        time.sleep(settle)
+    down = ([(VK["shift"], True)] if held["shift"] else []) + [(VK[n], False) for n in mods] + [(0x43, False)]
+    up = [(0x43, True)] + [(VK[n], True) for n in reversed(mods)]
     if hold:
         _send(down)
         time.sleep(hold)
         _send(up)
     else:
         _send(down + up)
+    if lift:
+        time.sleep(0.02)
+        _send([(VK["alt"], False)])
 
 
-def copy_item(timeout=1.2, on_slow=None, stop=None, log=lambda s: None):
+def copy_item(timeout=1.4, on_slow=None, stop=None, log=lambda s: None):
     """Lässt das Spiel das Item unter der Maus kopieren und gibt den Text zurück, sonst None.
     on_slow wird gerufen, wenn das Spiel nicht sofort kopiert, meist liegt dann kein Item unter der Maus.
     stop: Event, das weiteres Warten beendet. Bis dahin wird nachgefasst, denn einzelne Drücke gehen verloren."""
@@ -249,14 +256,14 @@ def copy_item(timeout=1.2, on_slow=None, stop=None, log=lambda s: None):
     start = time.time()
     _press_copy()
     held = "+".join(n for n, vk in VK.items() if key_down(vk)) or "keine"
-    used, again = "Strg+Alt+C", [(0.13, False), (0.45, True), (0.75, False)]                # True: mit Affix-Details
+    used, again = "Strg+Alt+C", [(0.13, False), (0.45, True), (0.7, False)]                # True: mit Affix-Details
     while (gone := time.time() - start) < timeout and not (stop and stop.is_set()):
-        if on_slow and gone > 0.28:                        # erst nach dem ersten Strg+C, denn dafür verschwinden die eigenen Fenster
+        if on_slow and gone > 0.36:                        # erst nach dem ersten Strg+C, denn dafür verschwinden die eigenen Fenster
             on_slow()
             on_slow = None
         if again and gone > again[0][0]:
             details = again.pop(0)[1]
-            _press_copy(details, 0.04)
+            _press_copy(details, 0.05, 0.08 if again else 0.18)      # beim letzten Versuch mit mehr Geduld
             used = "Strg+Alt+C, zweiter Versuch" if details else "Strg+C"
         if u32.GetClipboardSequenceNumber() != seq:
             time.sleep(0.02)
