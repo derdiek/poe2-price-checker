@@ -424,15 +424,19 @@ class Client:
         if item.unidentified:
             f_misc["identified"] = {"option": "false"}
 
-        stats = []
+        stats, must = [], []
         for m in mods:
             b = m.manual if getattr(m, "manual", None) is not None else m.bound(discount)
             rng = {} if b is None else ({"max": b} if m.lower_better else {"min": b})
             if m.kind == "prop":
                 equip[m.prop] = rng
             else:
-                stats.append([{"id": i, "value": rng} if rng else {"id": i} for i in m.ids])
-        if stats:
+                (must if m.key else stats).append([{"id": i, "value": rng} if rng else {"id": i} for i in m.ids])
+        q["stats"] += [{"type": "count", "value": {"min": 1}, "filters": s} for s in must]
+        need -= len(must)
+        if must and (need < 1 or not stats):
+            pass                                 # nur die Pflichtwerte zählen
+        elif stats:
             q["stats"].append({"type": "count", "value": {"min": need}, "filters": [x for s in stats for x in s]})
         else:
             q["stats"].append({"type": "and", "filters": []})
@@ -450,6 +454,7 @@ class Client:
         steps = [(act, n, tr("alle gewählten Modifier"))]
         major = [m for m in act if not m.minor]
         nm = len([m for m in major if m.kind != "prop"])
+        nk = len([m for m in major if m.key])
         if n - nm and nm:
             steps.append((major, nm, tr("ohne Nebenwerte (Regeneration, Lichtradius usw.)")))
         start = 0
@@ -461,24 +466,27 @@ class Client:
                         (best, (k + 1) // 2, tr("mindestens {a} der {k} besten Werte", a=(k + 1) // 2, k=k)),
                         ([], 0, tr("nur nach dem Namen, Werte egal"))], 1
         for miss in (1, 2, 3):
-            if nm - miss >= max(1, nm / 2):
-                steps.append((major, nm - miss, tr("mindestens {a} von {b} wichtigen Modifiern", a=nm - miss, b=nm)))
+            if nm - miss >= max(1, nm / 2, nk + 1 if nk else 0):
+                steps.append((major, nm - miss, tr("mindestens {a} von {b} wichtigen Modifiern", a=nm - miss, b=nm)
+                              + (tr(", Pflichtwerte immer dabei") if nk else "")))
                 if nm >= 5 and miss == 1:
                     start = len(steps) - 1       # 5 oder 6 passende Modifier gibt es fast nie: eine Suche sparen
+        if nk and nm > nk:
+            steps.append((major, nk, tr("nur nach den Pflichtwerten")))
         return steps, start
 
     @staticmethod
     def _cost(q):
         """Umfang einer Suche, wie ihn die Trade-Seite berechnet (gemessen, ohne Anmeldung sind rund 100 erlaubt)."""
         f = q["filters"]
-        return (50 + 5 * (len(q["stats"][0]["filters"]) + 1) + 10 * ("misc_filters" in f)
+        return (50 + 5 * sum(len(s["filters"]) + 1 for s in q["stats"]) + 10 * ("misc_filters" in f)
                 + 10 * len(f.get("equipment_filters", {}).get("filters", {})))
 
     @classmethod
     def _slim(cls, item, mods, limit=95):
         """Lässt Modifier weg, bis die Suche ohne Anmeldung erlaubt ist. Uniques behalten die besten Würfe."""
         def cost(ms):
-            return cls._cost(cls.build_query(None, item, ms, 1, 0, {}))
+            return cls._cost(cls.build_query(None, item, ms, len(ms), 0, {}))
         mods = list(mods)
         if item.rarity == "Unique":
             def worth(m):
@@ -487,7 +495,7 @@ class Client:
             main = max((m for m in mods if m.kind == "prop"), key=lambda m: m.value or 0, default=None)
 
             def worth(m):                        # Hauptwert bleibt, weitere Abwehrwerte kosten am meisten Umfang
-                return m is main, m.kind != "prop", not m.minor, -(m.tier or 5)
+                return m.key, m is main, m.kind != "prop", not m.minor, -(m.tier or 5)
         while len(mods) > 1 and cost(mods) > limit:
             mods.remove(min(reversed(mods), key=worth))
         return mods
@@ -533,7 +541,7 @@ class Client:
                         if len(few) == len(mods):
                             raise
                         k = len([m for m in few if m.kind != "prop"])
-                        mods, need = few, min(need, max(1, k - 1))
+                        mods, need = few, min(need, max(1, k - 1, len([m for m in few if m.key])))
                         desc = tr("mindestens {a} der {k} besten Werte", a=need, k=k)
                         steps[i] = mods, need, desc
                         r = self._search_fitting(self.build_query(item, mods, need, discount, opts))

@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.27 (test version)
+PoE2 Price Checker 0.9.28 (test version)
 
 START
-1. Run PoE2PriceChecker-0.9.27.exe. No installation or login needed.
+1. Run PoE2PriceChecker-0.9.28.exe. No installation or login needed.
    The file is not signed, so Windows may show a SmartScreen warning.
    Please download it from derdiek.de only.
 2. Choose your league and, if needed, the language (Deutsch/English).

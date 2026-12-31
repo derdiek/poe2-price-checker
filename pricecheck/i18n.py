@@ -140,6 +140,8 @@ EN = {
     "die {k} besten von {n} Werten": "the best {k} of {n} values",
     "mindestens {a} der {k} besten Werte": "at least {a} of the best {k} values",
     "nur nach dem Namen, Werte egal": "by name only, any values",
+    "Pflicht": "required", ", Pflichtwerte immer dabei": ", required values always included",
+    "nur nach den Pflichtwerten": "by required values only",
     "fester Wert": "fixed value", "Salbung, austauschbar": "anointment, replaceable", "Rune, austauschbar": "rune, replaceable",
     "Skill der Basis": "base skill", "Basiswert": "base value",
 }

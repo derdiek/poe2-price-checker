@@ -44,6 +44,10 @@ MINOR = re.compile(r"light radius|attribute requirements|stun threshold|life reg
                    r"thorns|per enemy killed|accuracy rating|duration of (?:bleeding|poison|ignite)|"
                    r"freeze threshold|ailment threshold|flask charges|stun duration", re.I)
 
+# Entscheidet über den Preis: muss jedes Vergleichsangebot haben.
+LEVELS = re.compile(r"^\+?[\d.]+ to level of all .*skill", re.I)
+KEY = re.compile(LEVELS.pattern + r"|^[\d.]+% increased movement speed$|^\+?[\d.]+ to spirit$|^(?!.*(?:forking|minions)).*\bfire\b.* additional (?:arrow|projectile)", re.I)
+
 
 class ParseError(Exception):
     pass
@@ -63,12 +67,15 @@ class Mod:
     prop: str = ""
     shown: str = ""                 # Originaltext bei deutschem Spiel
     fixed: bool = False             # ohne Wertebereich, also bei jedem Exemplar gleich
+    key: bool = False               # Pflichtwert, darf in keiner Suchstufe fehlen
     roll: float | None = None       # Lage im Wertebereich: 0 = schlechtester, 1 = bester Wurf
 
     def bound(self, discount):
         """Suchgrenze nach Abschlag (discount 0.1 = 10 %)."""
         if self.value is None:
             return None
+        if self.key and LEVELS.match(self.text):
+            return self.value       # ein Skill-Level weniger ist eine andere Preisklasse
         v = self.value * (1 - discount) if self.lower_better else self.value - abs(self.value) * discount
         if abs(self.value) >= 10 and float(self.value).is_integer():
             return int(v)           # int() rundet Richtung 0, bei lower_better also zur weiteren Grenze
@@ -435,7 +442,9 @@ class Parser:
                                   ["pseudo.pseudo_total_elemental_resistance"]))
 
     def _defaults(self, it):
+        gear = it.rarity not in ("Unique", "Normal") and it.category.startswith(("armour", "accessory", "weapon"))
         for m in it.mods:
+            m.key = gear and m.kind in EXPLICIT_GROUPS and bool(KEY.match(m.text))
             if it.rarity == "Unique" and m.fixed and m.kind == "explicit":
                 m.enabled, m.note = False, "fester Wert"
             elif m.text.startswith("Allocates "):

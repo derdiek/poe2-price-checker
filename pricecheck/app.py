@@ -1056,7 +1056,7 @@ class Overlay(Movable):
         for i, m in enumerate(self.item.mods, 1):
             var = tk.BooleanVar(value=m.enabled)
             text = (t(m.text) if m.kind in ("prop", "pseudo") else m.shown or m.text).replace("\n", " / ")
-            extra = [f"T{m.tier}" if m.tier else "", m.kind if m.kind not in ("explicit", "prop", "pseudo") else "", t(m.note)]
+            extra = [t("Pflicht") if m.key else "", f"T{m.tier}" if m.tier else "", m.kind if m.kind not in ("explicit", "prop", "pseudo") else "", t(m.note)]
             extra = ", ".join(filter(None, extra))
             c = check(g, text + (f"  [{extra}]" if extra else ""), var, fg=TEXT if m.enabled else DIM)
             c.config(wraplength=WIDTH - 185, font=(FONT, 9))
