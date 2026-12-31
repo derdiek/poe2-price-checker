@@ -447,24 +447,28 @@ class Client:
         q["filters"] = filters
         return q
 
-    def plan(self, item):
+    def plan(self, item, base_only=False):
         """-> (Suchstufen von streng nach locker, Startstufe). Stufe: (Modifier, Mindesttreffer, Beschreibung)"""
-        act = [m for m in item.mods if m.enabled]
+        chosen = [m for m in item.mods if m.enabled]
+        act = self._slim(item, chosen, base_only)           # zu umfangreich ohne Anmeldung: nur die wichtigsten bzw. besten Werte
+        cut = len(act) < len(chosen)
+        every = tr("die {k} besten von {n} Werten", k=len(act), n=len(chosen)) if cut else tr("alle gewählten Modifier")
+        if item.rarity == "Unique":
+            k = len([m for m in act if m.kind != "prop"])
+            steps = [(act, k, every)]
+            if k > 1:
+                steps.append((act, (k + 1) // 2, tr("mindestens {a} der {k} besten Werte" if cut else "mindestens {a} von {k} gewählten Werten", a=(k + 1) // 2, k=k)))
+            if act:
+                steps.append(([], 0, tr("nur nach dem Namen, Werte egal")))
+            return steps, 1 if cut else 0
         n = len([m for m in act if m.kind != "prop"])
-        steps = [(act, n, tr("alle gewählten Modifier"))]
+        steps = [(act, n, every)]
         major = [m for m in act if not m.minor]
         nm = len([m for m in major if m.kind != "prop"])
         nk = len([m for m in major if m.key])
         if n - nm and nm:
             steps.append((major, nm, tr("ohne Nebenwerte (Regeneration, Lichtradius usw.)")))
         start = 0
-        if item.rarity == "Unique":
-            best = self._slim(item, act)
-            if len(best) < len(act):             # zu umfangreich ohne Anmeldung: die besten Würfe, sonst zählt der Name
-                k = len([m for m in best if m.kind != "prop"])
-                return [(best, k, tr("die {k} besten von {n} Werten", k=k, n=len(act))),
-                        (best, (k + 1) // 2, tr("mindestens {a} der {k} besten Werte", a=(k + 1) // 2, k=k)),
-                        ([], 0, tr("nur nach dem Namen, Werte egal"))], 1
         for miss in (1, 2, 3):
             if nm - miss >= max(1, nm / 2, nk + 1 if nk else 0):
                 steps.append((major, nm - miss, tr("mindestens {a} von {b} wichtigen Modifiern", a=nm - miss, b=nm)
@@ -483,10 +487,16 @@ class Client:
                 + 10 * len(f.get("equipment_filters", {}).get("filters", {})))
 
     @classmethod
-    def _slim(cls, item, mods, limit=95):
+    def fits(cls, item, mods, base_only=False):
+        """Nimmt die Trade-Seite eine Suche mit all diesen Modifiern ohne Anmeldung an?"""
+        q = cls.build_query(None, item, mods, len(mods), 0, {"base_only": base_only})
+        f = q["filters"]
+        spare = 10 if "category" in f.get("type_filters", {}).get("filters", {}) and "misc_filters" in f else 0       # darauf verzichtet _search_fitting
+        return cls._cost(q) <= 95 + spare
+
+    @classmethod
+    def _slim(cls, item, mods, base_only=False):
         """Lässt Modifier weg, bis die Suche ohne Anmeldung erlaubt ist. Uniques behalten die besten Würfe."""
-        def cost(ms):
-            return cls._cost(cls.build_query(None, item, ms, len(ms), 0, {}))
         mods = list(mods)
         if item.rarity == "Unique":
             def worth(m):
@@ -495,8 +505,8 @@ class Client:
             main = max((m for m in mods if m.kind == "prop"), key=lambda m: m.value or 0, default=None)
 
             def worth(m):                        # Hauptwert bleibt, weitere Abwehrwerte kosten am meisten Umfang
-                return m.key, m is main, m.kind != "prop", not m.minor, -(m.tier or 5)
-        while len(mods) > 1 and cost(mods) > limit:
+                return m.key, m is main, m.kind != "prop", not m.minor, -(m.tier or 5), 0.5 if m.roll is None else m.roll
+        while len(mods) > 1 and not cls.fits(item, mods, base_only):
             mods.remove(min(reversed(mods), key=worth))
         return mods
 
@@ -509,7 +519,9 @@ class Client:
         if "category" in types:
             cuts.append(lambda: types.pop("rarity", None))
             cuts.append(lambda: f.pop("misc_filters", None))                # korrumpiert ja/nein
-        if self._cost(q) > 95:
+        if self._cost(q) > 95 and "category" in types:
+            cuts.pop()()                                                    # spart sicher genug, ohne abgelehnten Versuch
+        elif self._cost(q) > 95:
             cuts.pop(0)()
         while True:
             try:
@@ -521,7 +533,7 @@ class Client:
 
     def check(self, item, discount, opts, progress=lambda s: None):
         with self.lock:
-            steps, i = self.plan(item)
+            steps, i = self.plan(item, opts.get("base_only", False))
             active = [m for m in item.mods if m.enabled]
             if opts.get("exact"):
                 i = 0
@@ -536,9 +548,11 @@ class Client:
                 try:
                     try:
                         r = self._search_fitting(self.build_query(item, mods, need, discount, opts))
-                    except TooComplex:
-                        few = self._slim(item, mods)
-                        if len(few) == len(mods):
+                    except TooComplex:           # Grenze strenger als gemessen: noch zwei Werte weglassen
+                        few = [m for m in mods if m.key or m.kind == "prop"]
+                        few += [m for m in mods if m not in few][:-2]
+                        few = [m for m in mods if m in few]
+                        if len(few) == len(mods) or not few:
                             raise
                         k = len([m for m in few if m.kind != "prop"])
                         mods, need = few, min(need, max(1, k - 1, len([m for m in few if m.key])))
@@ -556,13 +570,18 @@ class Client:
                 if r["total"] > MANY and i > 0 and len(tried) == 1:
                     i = 0                        # sehr viele Treffer: gibt es auch genug mit allen Modifiern?
                 elif r["total"] < ENOUGH and i + 1 < len(steps):
-                    i = min(i + (1 if r["total"] else 2), len(steps) - 1)       # gar nichts: gleich zwei Stufen lockern
+                    i = min(i + (1 if r["total"] or item.rarity == "Unique" else 2), len(steps) - 1)       # gar nichts: gleich zwei Stufen lockern
+                    if best[0]["total"] and not steps[i][0]:
+                        break                    # wenige passende sagen mehr als alle mit gleichem Namen
                 else:
                     break
             r, desc, level = best
+            used, need = steps[level][0], steps[level][1]
+            if (keys := [m for m in used if m.key]) and need <= len(keys):
+                used = [m for m in used if m.key or m.kind == "prop"]          # die übrigen Werte waren egal
             progress(tr("Lade Angebote …"))
             listings = self._fetch(r) if r["result"] else []
-            return {"total": r["total"], "span": min(20, len(r["result"])), "listings": listings, "desc": desc, "relaxed": level > 0,
+            return {"total": r["total"], "span": min(20, len(r["result"])), "listings": listings, "desc": desc, "relaxed": level > 0, "used": used,
                     "missed": len([m for m in steps[level][0] or active if m.kind != "prop"]) - steps[level][1], "searches": len(tried),
                     "saved": self.oldest if not self.asked else None,       # ohne neue Anfrage beantwortet
                     "wanted": compare.snapshot(steps[level][0] or active, discount),

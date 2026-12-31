@@ -520,14 +520,14 @@ class App:
         self.overlay.show_item(self.item, place)
         self.search()
 
-    def search(self):
+    def search(self, exact=False):
         self.counter += 1
         self.job = self.counter
         entry = {"item": self.item, "kind": "busy", "data": t("Suche …"), "prices": self.prices, "job": self.job,
                  "start": time.monotonic()}
         self.history = [entry] + [h for h in self.history if h["item"].raw != self.item.raw][:HISTORY]
         self.overlay.show_entry(entry)
-        opts = {k: self.cfg[k] for k in ("status", "base_only")}
+        opts = {k: self.cfg[k] for k in ("status", "base_only")} | {"exact": exact}
         threading.Thread(target=self._work, daemon=True, args=(entry, self.cfg["discount"] / 100, opts, self.client)).start()
 
     def _work(self, entry, discount, opts, client):
@@ -561,6 +561,11 @@ class App:
 
     def _update(self, entry, kind, data):
         entry["kind"], entry["data"] = kind, data
+        if kind == "result" and "used" in data:     # Haken zeigen, wonach wirklich gesucht wurde
+            used = {id(m) for m in data["used"]}
+            for m in entry["item"].mods:
+                m.dropped = m.dropped or m.enabled and id(m) not in used
+                m.enabled = id(m) in used
         if kind == "limit":
             if data.until > self.locked_until:
                 self.locked_until, self.locked_by_server = data.until, data.server
@@ -1045,12 +1050,13 @@ class Overlay(Movable):
     def _fill_mods(self):
         for c in self.mods.winfo_children():
             c.destroy()
-        self.rows = []
+        self.rows, self.boxes = [], []
         g = self.mods
         g.config(height=1)
         g.columnconfigure(0, weight=1)
         if self.item.mods:
-            label(g, t("Modifier"), DIM, 9).grid(row=0, column=0, sticky="w")
+            self.mods_head = label(g, t("Modifier"), DIM, 9)
+            self.mods_head.grid(row=0, column=0, sticky="w")
             label(g, "Item", DIM, 9).grid(row=0, column=1, sticky="e", padx=8)
             label(g, t("Suche ab"), DIM, 9).grid(row=0, column=2, sticky="e")
         for i, m in enumerate(self.item.mods, 1):
@@ -1058,8 +1064,8 @@ class Overlay(Movable):
             text = (t(m.text) if m.kind in ("prop", "pseudo") else m.shown or m.text).replace("\n", " / ")
             extra = [t("Pflicht") if m.key else "", f"T{m.tier}" if m.tier else "", m.kind if m.kind not in ("explicit", "prop", "pseudo") else "", t(m.note)]
             extra = ", ".join(filter(None, extra))
-            c = check(g, text + (f"  [{extra}]" if extra else ""), var, fg=TEXT if m.enabled else DIM)
-            c.config(wraplength=WIDTH - 185, font=(FONT, 9))
+            c = check(g, text + (f"  [{extra}]" if extra else ""), var, lambda m=m: self._ticked(m), TEXT if m.enabled else DIM)
+            c.config(disabledforeground="#5a5347", wraplength=WIDTH - 185, font=(FONT, 9))
             c.grid(row=i, column=0, sticky="w")
             e = None
             if m.value is not None:
@@ -1067,15 +1073,40 @@ class Overlay(Movable):
                 e = entry(g, 7)
                 e.config(justify="right", font=(FONT, 9))
                 e.grid(row=i, column=2, sticky="e", pady=1)
-                e.insert(0, num(m.bound(self.app.cfg["discount"] / 100)))
+                manual = getattr(m, "manual", None)
+                e.insert(0, num(m.bound(self.app.cfg["discount"] / 100) if manual is None else manual))
                 e.bind("<Return>", lambda ev: self._search())
             self.rows.append((m, var, e))
+            self.boxes.append(c)
+        self._limit_ticks()
         if self.item.unknown:
             label(g, t("Nicht zugeordnet: {list}", list="; ".join(self.item.unknown)), WARN, 9, wrap=WIDTH - 40).grid(
                 row=len(self.item.mods) + 1, column=0, columnspan=3, sticky="w", pady=(4, 0))
 
+    def _ticked(self, m):
+        m.dropped = False                           # ab jetzt entscheidet der Nutzer
+        self._limit_ticks()
+
+    def _limit_ticks(self):
+        """Nur so viele Haken zulassen, wie die Trade-Seite in einer Suche annimmt."""
+        on = [m for m, var, _ in self.rows if var.get()]
+        full = False
+        for (m, var, _), c in zip(self.rows, self.boxes):
+            free = var.get() or trade.Client.fits(self.item, on + [m], self.app.cfg["base_only"])
+            full = full or not free
+            c.config(state="normal" if free else "disabled", fg=TEXT if var.get() else DIM)
+        if self.rows:
+            self.mods_head.config(text=t("Modifier: Maximum erreicht, erst einen Haken entfernen") if full else t("Modifier"), fg=WARN if full else DIM)
+
+    def _show_used(self):
+        for m, var, _ in self.rows:
+            var.set(m.enabled)
+        self._limit_ticks()
+
     def show_entry(self, entry):
         kind, data = entry["kind"], entry["data"]
+        if kind == "result":
+            self._show_used()
         if kind == "busy":
             self.set_busy(data)
         elif kind == "error":
@@ -1261,16 +1292,18 @@ class Overlay(Movable):
             if e:
                 e.delete(0, "end")
                 e.insert(0, num(m.bound(self.app.cfg["discount"] / 100)))
-        self._search()
+        self._search(again=True)
 
     def _status_changed(self):
         self.app.cfg["status"] = list(STATUS.values())[self.status.current()]
         self.app.save()
-        self._search()
+        self._search(again=True)
 
-    def _search(self):
+    def _search(self, again=False):
+        """again: neuer Abschlag oder Angebotsart. Was das Tool selbst abgehakt hat, darf dann wieder mitsuchen."""
         for m, var, e in self.rows:
-            m.enabled = var.get()
+            m.enabled = var.get() or again and m.dropped
+            m.dropped = False
             m.manual = None
             if e:
                 try:
@@ -1278,7 +1311,7 @@ class Overlay(Movable):
                 except ValueError:
                     self.show_error(t("Ungültige Zahl bei: {m}", m=m.shown or t(m.text)))
                     return
-        self.app.search()
+        self.app.search(exact=not again)
 
 
 class PriceList(Movable):

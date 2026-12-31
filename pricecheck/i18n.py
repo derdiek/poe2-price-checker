@@ -142,6 +142,8 @@ EN = {
     "nur nach dem Namen, Werte egal": "by name only, any values",
     "Pflicht": "required", ", Pflichtwerte immer dabei": ", required values always included",
     "nur nach den Pflichtwerten": "by required values only",
+    "mindestens {a} von {k} gewählten Werten": "at least {a} of {k} selected values",
+    "Modifier: Maximum erreicht, erst einen Haken entfernen": "Modifiers: maximum reached, untick one first",
     "fester Wert": "fixed value", "Salbung, austauschbar": "anointment, replaceable", "Rune, austauschbar": "rune, replaceable",
     "Skill der Basis": "base skill", "Basiswert": "base value",
 }

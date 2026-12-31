@@ -67,6 +67,7 @@ class Mod:
     prop: str = ""
     shown: str = ""                 # Originaltext bei deutschem Spiel
     fixed: bool = False             # ohne Wertebereich, also bei jedem Exemplar gleich
+    dropped: bool = False           # Haken vom Tool entfernt, weil die Suche ohne diesen Wert lief
     key: bool = False               # Pflichtwert, darf in keiner Suchstufe fehlen
     roll: float | None = None       # Lage im Wertebereich: 0 = schlechtester, 1 = bester Wurf
 

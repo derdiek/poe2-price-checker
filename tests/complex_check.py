@@ -25,5 +25,10 @@ for hits, sent, desc in ((lambda n, k: 40 if n else 200, [(6, 3)], "mindestens 3
     c = Fake(hits); r = c.check(item(), .1, {}); print(r["desc"], c.sent, r["total"], "fehlend", r["missed"]); assert c.sent == sent and r["desc"].startswith(desc)
 best = [m.text for m in trade.Client.plan(c, i)[0][0][0]]; print(best); assert any("Critical" in b for b in best) and not any("Intelligence" in b or "Lightning" in b for b in best)
 c = Fake(lambda n, k: 50); i = item(); [setattr(m, "enabled", "maximum Life" in m.text) for m in i.mods]; r = c.check(i, .1, {}); assert c.sent == [(1, 1)], c.sent     # eigene Auswahl bleibt
-c = Fake(lambda n, k: 50); r = c.check(item("Rare", "Doom Crown"), .1, {}); print("Selten:", r["desc"], c.sent); assert c.sent[0] == (3, 2) and r["total"] == 50
+c = Fake(lambda n, k: 50); r = c.check(item("Rare", "Doom Crown"), .1, {}); print("Selten:", r["desc"], c.sent); assert c.sent[0][0] >= 3 and len(c.sent) == 1 and r["total"] == 50 and len([m for m in r["used"] if m.kind != "prop"]) == 5
+# Ergebnis nennt genau die gesuchten Werte
+c = Fake(lambda n, k: 0 if n else 55); r = c.check(item(), .1, {}); assert r["used"] == []
+c = Fake(lambda n, k: 40 if n else 200); r = c.check(item(), .1, {}); assert len(r["used"]) == 5
+for m in (i := item()).mods: m.enabled = any(m is u or m.text == u.text for u in r["used"])
+c = Fake(lambda n, k: 0 if n and k > 3 else 7 if n else 200); r = c.check(i, .1, {"exact": True}); print("Von Hand:", r["desc"], c.sent); assert c.sent[0] == (6, 5) and r["desc"].startswith("mindestens 3")
 print("Komplex-Prüfung bestanden")
