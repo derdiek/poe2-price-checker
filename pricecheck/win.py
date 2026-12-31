@@ -249,9 +249,9 @@ def copy_item(timeout=1.2, on_slow=None, stop=None, log=lambda s: None):
     start = time.time()
     _press_copy()
     held = "+".join(n for n, vk in VK.items() if key_down(vk)) or "keine"
-    used, again = "Strg+Alt+C", [(0.3, True), (0.65, False)]                # zuletzt ohne Affix-Details
+    used, again = "Strg+Alt+C", [(0.13, False), (0.45, True), (0.75, False)]                # True: mit Affix-Details
     while (gone := time.time() - start) < timeout and not (stop and stop.is_set()):
-        if on_slow and gone > 0.12:
+        if on_slow and gone > 0.28:                        # erst nach dem ersten Strg+C, denn dafür verschwinden die eigenen Fenster
             on_slow()
             on_slow = None
         if again and gone > again[0][0]:
@@ -264,11 +264,13 @@ def copy_item(timeout=1.2, on_slow=None, stop=None, log=lambda s: None):
             if text and "\n--------" in text.replace("\r", ""):      # Sprache prüft erst der Parser
                 if before is not None:
                     set_clipboard(before)
-                if gone > 0.3:
+                if gone > 0.3 or used != "Strg+Alt+C":
                     log(f"Kopieren: Item erst nach {gone:.1f}s mit {used}, gehalten: {held}")
                 return text
         time.sleep(0.015)
-    if not (stop and stop.is_set()):
+    if stop and stop.is_set():
+        log(f"Kopieren: kein Item, aber bekannte Namen im Bild nach {gone:.1f}s, gehalten: {held}")
+    else:
         log("Kopieren: kein Item, Zwischenablage " + ("unverändert" if u32.GetClipboardSequenceNumber() == seq else "geändert, aber ohne Item-Text") + f", gehalten: {held}")
     return None
 
