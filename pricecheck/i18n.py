@@ -39,7 +39,7 @@ EN = {
         "Please enter a number in Exalted, e.g. 1 or 0.5. 0 turns the recommendation off.",
     "Verschrotten unter {v} ex.": "Scrap below {v} ex.",
     "Empfehlung abgeschaltet.": "Recommendation turned off.",
-    "Hotkey ungültig: {e}. Beispiele: Alt+E, Ctrl+Shift+F, F4": "Invalid hotkey: {e}. Examples: Alt+E, Ctrl+Shift+F, F4",
+    "Hotkey ungültig: {e}. Beispiele: Ctrl+E, Ctrl+Shift+F, F4": "Invalid hotkey: {e}. Examples: Ctrl+E, Ctrl+Shift+F, F4",
     "Hotkey ist jetzt {key}.": "Hotkey is now {key}.",
     "Start fehlgeschlagen: {e}": "Startup failed: {e}",
     "Bereit. {n} Kurse geladen um {time}.": "Ready. {n} rates loaded at {time}.",

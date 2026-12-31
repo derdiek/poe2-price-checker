@@ -64,6 +64,7 @@ def set_dpi_aware():
 def parse_hotkey(s):
     """'Alt+D' -> (Modifikatoren, virtueller Tastencode)"""
     parts = [p.strip().lower() for p in s.split("+") if p.strip()]
+    parts = [{"strg": "ctrl", "umschalt": "shift"}.get(p, p) for p in parts]
     if not parts:
         raise ValueError(t("leerer Hotkey"))
     mods = 0

@@ -15,7 +15,7 @@ from .item import PROP_LABEL, ParseError, Parser
 from .paths import DATA
 
 CONFIG = DATA / "config.json"
-DEFAULTS = {"league": "", "hotkey": "Alt+E", "discount": 10, "status": "securable", "base_only": False,
+DEFAULTS = {"league": "", "hotkey": "Ctrl+E", "discount": 10, "status": "securable", "base_only": False,
             "scrap_below": 1.0, "close": "time", "hide_after": 3.0, "language": "", "positions": {}, "config_version": 2}
 STATUS = {"Sofortkauf": "securable", "Sofortkauf + Handel": "available", "Alle (auch offline)": "any"}
 DISCOUNTS = (0, 5, 10, 15, 20, 25, 30, 40, 50)
@@ -305,7 +305,7 @@ class App:
         try:
             win.parse_hotkey(new)
         except ValueError as e:
-            self.set_status(t("Hotkey ungültig: {e}. Beispiele: Alt+E, Ctrl+Shift+F, F4", e=e), True)
+            self.set_status(t("Hotkey ungültig: {e}. Beispiele: Ctrl+E, Ctrl+Shift+F, F4", e=e), True)
             return
         self.cfg["hotkey"] = new
         self.save()
@@ -630,7 +630,7 @@ class App:
             self.search()
 
     def _watch(self):
-        """Ohne Maus darüber und ohne gehaltene Zusatztaste (Alt bei Alt+E) je nach Einstellung schließen."""
+        """Ohne Maus darüber und ohne gehaltene Zusatztaste (Strg bei Ctrl+E) je nach Einstellung schließen."""
         self.root.after(60, self._watch)
         mode, now = self.cfg["close"], time.monotonic()
         after = {"time": self.cfg["hide_after"], "release": GRACE, "never": None}[mode]

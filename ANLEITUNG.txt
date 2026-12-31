@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.32 (Testversion)
+PoE2 Price Checker 0.9.33 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.32.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.33.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
@@ -9,9 +9,9 @@ START
    Im echten Vollbild verkleinert sich das Spiel, sobald man ins Preisfenster klickt.
 
 IM SPIEL
-Alt+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne Warten,
+Strg+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne Warten,
        die Preise sammeln sich unter "Zuletzt geprüft".
-       Am Remnant mit offener Belohnungsliste zeigt Alt+E die Kurse der Belohnungen
+       Am Remnant mit offener Belohnungsliste zeigt Strg+E die Kurse der Belohnungen
        in derselben Reihenfolge, das Wertvollste in Grün.
        Die Maus bleibt dabei einfach im Remnant.
        Skill- und Support-Gemmen haben keinen Kurs, das Tool sucht sie nacheinander am Markt.
@@ -19,15 +19,15 @@ Alt+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne Wart
        Schließt du die Liste, hört die Suche auf. Preise gelten 6 Stunden. Was zuletzt höchstens
        deine Verschrottungsgrenze wert war, wird nicht mehr von selbst neu gesucht, der alte Preis steht mit Alter da.
        Das Level steht nicht in der Liste, der Preis ist deshalb nur ein grober Richtwert.
-       Genauer: Maus auf den Skill, bis sein Fenster mit dem Level erscheint, dann Alt+E.
+       Genauer: Maus auf den Skill, bis sein Fenster mit dem Level erscheint, dann Strg+E.
        Das Tool sucht dann nur diese Gemme mit diesem Level.
 Esc    Fenster schließen.
 Wie sich das Fenster schließt, wählst du im Hauptfenster unter "Preisfenster schließen":
 - Nach Zeit (Voreinstellung): Es ist halbtransparent und schließt sich 3 Sekunden nach dem Ergebnis.
-- Beim Loslassen von Alt: Alt+E drücken und Alt halten, bis der Preis da ist. Nach dem Loslassen ist es zu.
+- Beim Loslassen von Strg: Strg+E drücken und Strg halten, bis der Preis da ist. Nach dem Loslassen ist es zu.
 - Gar nicht: Es bleibt offen bis Esc oder ✕.
-Mit der Maus darauf oder solange du Alt hältst, ist es immer voll sichtbar und bleibt offen.
-Nutzt dein Shortcut Strg, gilt Strg statt Alt.
+Mit der Maus darauf oder solange du Strg hältst, ist es immer voll sichtbar und bleibt offen.
+Nutzt dein Shortcut Alt, gilt Alt statt Strg. Runen kopiert das Spiel bei gehaltenem Alt nicht zuverlässig, besser ist Strg.
 Schon geschlossen? "Letztes Ergebnis zeigen" im Hauptfenster holt es zurück.
 Die Taste ist im Hauptfenster änderbar. Wer mit W, A, S, D läuft, sollte keine Kombination mit
 diesen Tasten wählen: Die Figur kann dann loslaufen und die Truhe schließt sich.

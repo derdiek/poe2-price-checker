@@ -1,6 +1,6 @@
 # PoE2 Price Checker
 
-Free price checker for Path of Exile 2 on Windows. Point at an item, press Alt+E, read the price. No login, no ads.
+Free price checker for Path of Exile 2 on Windows. Point at an item, press Ctrl+E, read the price. No login, no ads.
 
 - **Download and guide:** https://derdiek.de/poe2/en/price-checker/ (deutsch: https://derdiek.de/poe2/price-checker/)
 - **What it does:** copies the item under the mouse, reads the screen once per key press, and gets prices from pathofexile.com
@@ -29,15 +29,15 @@ Preise für Path-of-Exile-2-Items per Hotkey, ohne Anmeldung. Läuft unter Windo
 
 | Taste | Wirkung |
 |---|---|
-| Alt+E | Item unter der Maus prüfen. Liegt dort keines, Belohnungen im Bild lesen (z. B. Remnant mit offener Liste) |
+| Strg+E | Item unter der Maus prüfen. Liegt dort keines, Belohnungen im Bild lesen (z. B. Remnant mit offener Liste) |
 | Esc | Fenster schließen |
 
-Alt+E lässt sich im Hauptfenster ändern. Die Tasten sind nur aktiv, wenn das Spiel im Vordergrund ist.
+Strg+E lässt sich im Hauptfenster ändern. Die Tasten sind nur aktiv, wenn das Spiel im Vordergrund ist.
 
 Fenster lassen sich oben am Titel verschieben und erscheinen danach immer dort. Ein Doppelklick auf den Titel stellt die
 automatische Position neben dem Inventar wieder her.
 
-Mehrere Items hintereinander: einfach mit Alt+E weitergehen, ohne auf das Ergebnis zu warten. Unter „Zuletzt geprüft“
+Mehrere Items hintereinander: einfach mit Strg+E weitergehen, ohne auf das Ergebnis zu warten. Unter „Zuletzt geprüft“
 sammeln sich die Preise, ein Klick zeigt die Einzelheiten.
 
 ## So wird gesucht
