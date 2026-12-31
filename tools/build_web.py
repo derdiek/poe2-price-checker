@@ -1,6 +1,6 @@
 """Baut die Daten der Webversion aus den Stammdaten: python tools/build_web.py [Zielordner]
 Zielordner: der Ordner price-checker der Webseite, sonst werden nur die Dateien in web/ erneuert."""
-import json, shutil, sys
+import hashlib, json, re, shutil, sys
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent; W = R / "web"; SEED = R / "pricecheck" / "seed"
 load = lambda n: json.loads((SEED / f"{n}.json").read_text("utf8"))
@@ -13,7 +13,10 @@ print(len(stats), "Stats,", len(bases), "Basen,", [(p.name, p.stat().st_size // 
 if len(sys.argv) > 1:
     out = Path(sys.argv[1])
     for lang, to in (("de", out / "web"), ("en", out.parent / "en" / "price-checker" / "web")):
-        to.mkdir(parents=True, exist_ok=True); shutil.copy(W / f"index.{lang}.html", to / "index.html")
+        to.mkdir(parents=True, exist_ok=True)
+        stamp = lambda m: f'{m[1]}?v={hashlib.sha256((W / m[2]).read_bytes()).hexdigest()[:8]}"'      # Browser laden Geändertes sofort neu
+        html = re.sub(r'((?:href|src)="(?:[./\w-]*/)?(page\.css|page\.js|item\.js))"', stamp, (W / f"index.{lang}.html").read_text("utf8"))
+        (to / "index.html").write_text(html, "utf8", newline="\n")
     for f in ("item.js", "page.js", "page.css", "data.json", "de.json"):
         shutil.copy(W / f, out / "web" / f)
     print("kopiert nach", out / "web")

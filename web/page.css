@@ -32,7 +32,7 @@ input[type=number]{width:96px}
 .need{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.need select{min-height:42px}
 .go{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0 12px}
 .go a{background:var(--blood);color:#fff;font-weight:700;font-size:18px;padding:12px 24px;border-radius:6px;text-decoration:none}
-.go a:hover{background:#560a1a}.go button{padding:12px 18px}
+.go a:hover{background:#560a1a}.go a.alt{background:none;color:var(--link);border:2px solid currentColor;font-size:16.5px;padding:11px 18px}.go button{padding:12px 18px}
 .zone{background:var(--zone)}.zone ul{padding-left:1.2em;margin:0 0 1em}.zone li{margin-bottom:.4em;max-width:70ch}
 pre{white-space:pre-wrap;font-size:13px;max-width:80ch}footer{font-size:14.5px;color:var(--soft)}
 @media(max-width:640px){thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
