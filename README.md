@@ -1,4 +1,4 @@
-# PoE2 Price Checker
+# LootScale – PoE2 Price Checker
 
 Free price checker for Path of Exile 2 on Windows. Point at an item, press Ctrl+E, read the price. No login, no ads.
 

@@ -182,10 +182,10 @@ class App:
 
     def _main_window(self, place=True):
         r = self.root
-        r.title("PoE2 Price Checker")
+        r.title("LootScale")
         r.configure(bg=BG, padx=18, pady=14)
         r.resizable(False, False)
-        label(r, "PoE2 Price Checker", GOLD, 15, True).grid(row=0, column=0, columnspan=2, sticky="w")
+        label(r, "LootScale", GOLD, 15, True).grid(row=0, column=0, columnspan=2, sticky="w")
         self.hint = label(r, "", DIM)
         self.hint.grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 10))
         label(r, t("Liga")).grid(row=2, column=0, sticky="w", pady=3)

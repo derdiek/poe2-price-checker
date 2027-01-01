@@ -1,4 +1,4 @@
-PoE2 Price Checker uses language data derived from Exiled Exchange 2
+LootScale (PoE2 Price Checker) uses language data derived from Exiled Exchange 2
 (https://github.com/Kvan7/Exiled-Exchange-2), which is licensed as follows:
 
 MIT License

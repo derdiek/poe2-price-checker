@@ -1,4 +1,4 @@
-/* PoE2 Price Checker, Webversion: liest einen kopierten Item-Text und baut daraus eine Suche für die offizielle Trade-Seite.
+/* LootScale, Webversion: liest einen kopierten Item-Text und baut daraus eine Suche für die offizielle Trade-Seite.
    Übertragung von pricecheck/item.py, german.py und trade.py. Läuft vollständig im Browser. GPL 3.
    Deutsche Sprachdaten: Trade-API und Exiled Exchange 2 (MIT License, Copyright (c) 2020 Alexander Drozdov). */
 (function (root) {

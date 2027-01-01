@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.47",
+  "de": ["Das Tool heißt jetzt LootScale. Einstellungen, Verknüpfungen und Updates bleiben, wie sie sind"],
+  "en": ["The tool is now called LootScale. Settings, shortcuts and updates stay as they are"]},
  {"version": "0.9.46",
   "de": ["Klick auf ein Angebot in der Liste öffnet genau dieses auf der Trade-Seite, dort kannst du es kaufen"],
   "en": ["Click a listing to open exactly that one on the trade site, where you can buy it"]},

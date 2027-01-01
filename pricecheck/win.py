@@ -415,4 +415,4 @@ def single_instance(wait=0):
 
 
 def message(text):
-    u32.MessageBoxW(None, text, "PoE2 Price Checker", 0x40)
+    u32.MessageBoxW(None, text, "LootScale", 0x40)

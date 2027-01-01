@@ -65,7 +65,7 @@ EN = {
     "Kurse von {time}": "Rates from {time}",
     "Currency Exchange: {n} Preise eingeblendet.": "Currency Exchange: {n} prices shown.",
     "Scan fehlgeschlagen: {e}": "Scan failed: {e}",
-    "PoE2 Price Checker läuft bereits.": "PoE2 Price Checker is already running.",
+    "LootScale läuft bereits.": "LootScale is already running.",
     # Hotkey-Fehler
     "leerer Hotkey": "empty hotkey", "unbekannte Taste: {k}": "unknown key: {k}",
     "Buchstaben und Ziffern brauchen Strg oder Alt": "letters and digits need Ctrl or Alt",

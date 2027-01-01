@@ -1,4 +1,6 @@
-PoE2 Price Checker 0.9.46 (Testversion)
+LootScale – PoE2 Price Checker 0.9.47 (Testversion)
+
+Bis 0.9.46 hieß das Tool nur "PoE2 Price Checker". Die exe heißt weiter PoE2PriceChecker.exe, damit Verknüpfungen und Updates klappen.
 
 START
 1. PoE2PriceChecker.exe starten. Installation und Anmeldung sind nicht nötig.

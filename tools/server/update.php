@@ -1,5 +1,5 @@
 <?php
-// Antwort für den Update-Hinweis im PoE2 Price Checker: neueste Version aus diesem Ordner und Neuigkeiten aus news.json.
+// Antwort für den Update-Hinweis im LootScale (PoE2 Price Checker): neueste Version aus diesem Ordner und Neuigkeiten aus news.json.
 declare(strict_types=1);
 ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
