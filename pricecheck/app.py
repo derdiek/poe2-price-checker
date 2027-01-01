@@ -106,11 +106,12 @@ class App:
         self._main_window()
         self.overlay = Overlay(self)
         self.prices_win = PriceList(self)
+        self.tags = Tags(self)
         self.ocr = scan.Ocr()
         self.hot = None
         if hotkeys:
             self.hot = win.HotkeyThread(self._hotkeys(), lambda: self.post(self._close),
-                                        lambda: self.overlay.visible or self.prices_win.visible, lambda m: self.post(self.set_status, m, True))
+                                        lambda: self.overlay.visible or self.prices_win.visible or self.tags.visible, lambda m: self.post(self.set_status, m, True))
             self.hot.start()
         threading.Thread(target=self.ocr.start, daemon=True).start()
         threading.Thread(target=self._startup, daemon=True).start()
@@ -128,6 +129,7 @@ class App:
     def _close(self):
         self.overlay.hide()
         self.prices_win.hide()
+        self.tags.hide()
 
     # ---------- Grundlagen ----------
     def post(self, fn, *a):
@@ -399,6 +401,16 @@ class App:
             gems = self.parser.gems
             gem = None
             if isinstance(lines, scan.Lines):
+                spots, pitch = scan.exchange(lines, prices.ids, self.parser.german.items)
+                if spots:                           # Currency Exchange: Preise direkt an die Items schreiben
+                    if rewards:
+                        rewards.set()
+                    if decided and decided.wait(3) and is_item.is_set():
+                        return
+                    if not prices.ready(12):
+                        raise scan.ScanError(t("Kurse werden noch geladen."))
+                    self.post(self.tags.show, spots, pitch, prices, rect, hwnd)
+                    return
                 gem = scan.hovered_gem(lines, (cur[0] - rect[0], cur[1] - rect[1]), gems, self.parser.german.items)
             hits, local = (scan.find_items(lines, prices.ids, g, gems) for g in (None, self.parser.german.items))
             if rewards and (local or gem):
@@ -1312,6 +1324,87 @@ class Overlay(Movable):
                     self.show_error(t("Ungültige Zahl bei: {m}", m=m.shown or t(m.text)))
                     return
         self.app.search(exact=not again)
+
+
+class Tags:
+    """Preise direkt an den Items im Currency Exchange. Ein Bild vom Moment des Tastendrucks: sobald sich darunter etwas
+    ändern kann (Klick, Mausrad, Spiel verlassen), verschwinden sie, damit nie ein Preis am falschen Item steht."""
+    KEY = "#010203"                                     # durchsichtig
+    COLOR = {"exalted": "#ffd777", "chaos": "#ff9d5c", "divine": "#f4f4f4"}
+
+    def __init__(self, app):
+        self.app, self.visible, self.wheel = app, False, win.Wheel()
+        w = self.win = tk.Toplevel(app.root, bg=self.KEY)
+        w.withdraw()
+        w.overrideredirect(True)
+        w.attributes("-topmost", True, "-transparentcolor", self.KEY)
+        self.canvas = tk.Canvas(w, bg=self.KEY, highlightthickness=0, bd=0)
+        self.canvas.pack(fill="both", expand=True)
+
+    def hide(self):
+        if self.visible:
+            self.visible = False
+            self.wheel.close()
+            self.win.withdraw()
+
+    def show(self, spots, pitch, prices, rect, hwnd):
+        self.hide()
+        self.what = spots, pitch, prices, rect
+        old = prices.outdated()
+        n = self._draw(old)
+        before = win.foreground()
+        self.win.update_idletasks()
+        win.never_activate(win.toplevel_hwnd(self.win.winfo_id()))
+        self.win.deiconify()
+        self.win.update_idletasks()
+        win.never_activate(win.toplevel_hwnd(self.win.winfo_id()))      # deiconify setzt den Fensterstil zurück
+        if before and win.foreground() != before:
+            win.focus(before)
+        self.visible, self.hwnd = True, hwnd
+        self.wheel.open()
+        self.app.set_status(t("Currency Exchange: {n} Preise eingeblendet.", n=n))
+        self._watch()
+        if old:                                         # erst zeigen, dann neuere Kurse holen und an Ort und Stelle tauschen
+            what = self.what
+            threading.Thread(target=lambda: (prices.refresh(True), self.app.post(lambda: self._draw() if self.visible and self.what is what else None)),
+                             daemon=True).start()
+
+    def _draw(self, loading=False):
+        spots, pitch, prices, rect = self.what
+        c, n = self.canvas, 0
+        c.delete("all")
+        size = max(11, round(pitch * 0.05))
+        font = ("Segoe UI", -size, "bold")
+        for name, right, bottom in spots:
+            hit = prices.ratio(name)
+            text, color = (hit[0], self.COLOR.get(hit[1], TEXT)) if hit else ("–", DIM)
+            n += bool(hit)
+            if hit and prices.is_thin(name):
+                text = "~ " + text
+            y = bottom + pitch * 0.008
+            item = c.create_text(right - size * 0.45, y, text=text, anchor="e", font=font, fill=color)
+            l, t_, r, b = c.bbox(item)
+            c.create_rectangle(l - size * 0.35, y - size * 0.66, r + size * 0.35, y + size * 0.66, fill=BG, outline=LINE)
+            c.tag_raise(item)
+        x, y = max(s[1] for s in spots), min(s[2] for s in spots) - pitch * 0.3         # über der rechten Spalte ist Platz
+        text = t("Kurse von {time}", time=f"{datetime.fromtimestamp(prices.stamp):%H:%M}") + (" …" if loading else "")
+        item = c.create_text(x - size * 0.45, y, text=text, anchor="e", font=("Segoe UI", -size), fill=DIM)
+        l, t_, r, b = c.bbox(item)
+        c.create_rectangle(l - size * 0.35, y - size * 0.66, r + size * 0.35, y + size * 0.66, fill=BG, outline=LINE)
+        c.tag_raise(item)
+        l, top, r, b = c.bbox("all")                    # nur so groß wie nötig
+        c.config(scrollregion=(l, top, r, b), xscrollincrement=1, yscrollincrement=1)
+        c.xview_moveto(0), c.yview_moveto(0)
+        self.win.geometry(f"{r - l}x{b - top}+{rect[0] + l}+{rect[1] + top}")
+        return n
+
+    def _watch(self):
+        if not self.visible:
+            return
+        if self.wheel.turned() or win.mouse_down() or win.foreground() != self.hwnd:
+            self.hide()
+        else:
+            self.win.after(25, self._watch)
 
 
 class PriceList(Movable):

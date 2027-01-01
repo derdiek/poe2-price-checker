@@ -608,6 +608,7 @@ class Prices:
              "Essences", "UncutGems", "LineageSupportGems", "Idols", "Verisium", "Forgemarks")
 
     REFRESH = 1800
+    FRESH = 600              # so lange gibt poe.ninja seine Kurse selbst frei, öfter fragen bringt nichts Neues
     REMEMBER = 365 * 86400   # praktisch die ganze Liga (Datei je Liga): so lange bleibt ein alter Marktpreis bekannt, um billige nicht ständig neu zu suchen
     OFFER = 6 * 3600         # so lange gilt ein Marktpreis, jede neue Suche geht vom Anfragelimit ab
 
@@ -617,14 +618,19 @@ class Prices:
         self.data = {"exalted": 1.0}
         self.units = {}              # gehandelte Stückzahl laut poe.ninja
         self.thin = set()            # kaum gehandelt, der Kurs ist Zufall
+        self.traded = {}             # id -> (Währung mit dem meisten Umsatz, Stückzahl je Währung)
         self.market = {}             # Marktpreise für Items ohne Kurs: Name -> [Zeit, Preis]
         self.file = CACHE / ("market_" + "".join(c if c.isalnum() else "_" for c in league) + ".json")
         try:
             self.market = {n: [float(at), v] for n, (at, v) in json.loads(self.file.read_text("utf8")).items()}
         except (OSError, ValueError, TypeError, AttributeError):
             pass
-        self.loaded = 0.0
+        self.loaded = self.stamp = 0.0      # letzter Versuch, tatsächliches Alter der ältesten Kurse
         self.lock = threading.Lock()
+
+    def outdated(self):
+        """Gibt es bei poe.ninja wohl neuere Kurse?"""
+        return time.time() - self.stamp >= self.FRESH
 
     def offer(self, name):
         """Gemerkter Marktpreis -> [Zeit, Preis oder None] oder None, wenn noch nicht oder vor zu langer Zeit gesucht."""
@@ -644,18 +650,19 @@ class Prices:
         except OSError:
             pass
 
-    def refresh(self):
-        """Alle Kurse laden, falls älter als 30 Minuten. Bei Ausfall bleiben die alten Kurse gültig."""
+    def refresh(self, now=False):
+        """Alle Kurse laden, falls älter als 30 Minuten (now: 10). Bei Ausfall bleiben die alten Kurse gültig."""
         with self.lock:
-            if time.time() - self.loaded < self.REFRESH:
+            if not self.outdated() if now else time.time() - self.loaded < self.REFRESH:
                 return
-            data, ids, ok, thin, units = {"exalted": 1.0}, {}, 0, set(), {}
+            limit = (self.FRESH if now else self.REFRESH) - 60
+            data, ids, ok, thin, units, traded = {"exalted": 1.0}, {}, 0, set(), {}, {}
             slug = "".join(c if c.isalnum() else "_" for c in self.league)
 
             def get(typ):
                 q = urllib.parse.urlencode({"league": self.league, "type": typ})
                 try:
-                    return cached(f"ninja_{slug}_{typ}", f"{NINJA}?{q}", self.REFRESH - 60)
+                    return cached(f"ninja_{slug}_{typ}", f"{NINJA}?{q}", limit)
                 except TradeError:
                     return None
             with ThreadPoolExecutor(5) as pool:
@@ -671,6 +678,8 @@ class Prices:
                             units[l["id"]] = volume / l["primaryValue"]
                             if volume / l["primaryValue"] < 10 and volume * ex < 1000:
                                 thin.add(l["id"])
+                            if l.get("maxVolumeCurrency") and l.get("maxVolumeRate"):
+                                traded[l["id"]] = l["maxVolumeCurrency"], float(l["maxVolumeRate"])
                     data[core["primary"]] = ex
                     ids.update({i["name"]: i["id"] for i in d.get("items", []) if i.get("name")})
                     ok += 1
@@ -678,7 +687,9 @@ class Prices:
                     continue
             self.data = {**self.data, **data, "exalted": 1.0}
             self.ids = {**ids, **self.ids}
-            self.thin, self.units = thin, units
+            self.thin, self.units, self.traded = thin, units, {**self.traded, **traded}
+            files = [CACHE / f"ninja_{slug}_{typ}.json" for typ, d in zip(self.TYPES, loaded) if d]
+            self.stamp = min((f.stat().st_mtime for f in files if f.exists()), default=0.0)
             # Teilausfall: in 2 Minuten erneut versuchen statt erst nach einer halben Stunde.
             self.loaded = time.time() if ok == len(self.TYPES) else time.time() - self.REFRESH + 120
 
@@ -695,6 +706,15 @@ class Prices:
         """-> (id, Preis in Exalted oder None)"""
         cid = self.ids.get(name)
         return cid, self.data.get(cid)
+
+    def ratio(self, name):
+        """Kurs wie im Currency Exchange, in der meistgehandelten Währung -> ("82 : 1 chaos", "chaos") oder None"""
+        hit = self.traded.get(self.ids.get(name))
+        if not hit:
+            return None
+        cur, per = hit
+        text = f"{_fmt(per)} : 1 {SHORT.get(cur, cur)}" if per > 1.005 else fmt_price(1 / per, cur)
+        return text, cur
 
     def is_thin(self, name):
         return self.ids.get(name) in self.thin

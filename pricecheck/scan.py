@@ -162,3 +162,66 @@ def find_items(lines, ids, german=None, gems=()):
             heap = not m and HEAP & (set(text.split()) - set(key.split()))
             out.append((names[key], 0 if heap else max(qty, 1)))
     return out
+
+
+# ---------- Currency Exchange ----------
+# Links im Fenster stehen die Gruppen untereinander. Sie verraten es auch dann, wenn man nur wenige Items besitzt.
+SIDEBAR = {"all", "owned", "popular", "currency", "essences", "delirium", "breach", "abyss", "atziri's temple", "fragments", "runes", "ritual",
+           "soul cores", "idols", "uncut gems", "expedition", "gems", "verisium", "forgemarks"}
+COUNT = re.compile(r"^[\dIil|][\dIil|/,.]*\s+(?=[^\W\d])")          # Stückzahl am Symbol, oft falsch gelesen: "2i Greater Orb of"
+GRADE = {"lesser", "greater", "perfect", "ancient", "geringere", "geringerer", "grossere", "grosserer", "perfekte", "perfekter"}
+
+
+def _exact(text, names, keys):
+    """Hier zählt nur der ganze Name, und die Güte muss stimmen: Greater und Perfect kosten völlig verschieden."""
+    if text in names:
+        return names[text]
+    for k in difflib.get_close_matches(text, keys, 3, 0.9):
+        if re.findall(r"\d+", k) == re.findall(r"\d+", text) and GRADE & set(k.split()) == GRADE & set(text.split()):
+            return names[k]
+    return None
+
+
+def exchange(lines, ids, german=None):
+    """Auswahlfenster des Currency Exchange -> [(Name, rechter Rand, unterer Rand des Felds)] in Bildpunkten und der Spaltenabstand,
+    oder ([], 0), wenn es nicht zu sehen ist. Die Maße der Felder folgen aus dem Abstand der Spalten."""
+    names = {_norm(de): en for de, en in (german or {}).items() if en in ids}
+    names.update({_norm(n): n for n in ids if n})
+    keys = list(names)
+    pieces = []
+    for l in lines.raw:
+        m = COUNT.match(l["t"])
+        # Steht die Stückzahl mit davor, beginnt das Stück am Rand des Felds statt am Namen
+        pieces.append({"t": _norm(l["t"][m.end():] if m else l["t"]), "x": None if m else l["x"], "left": l["x"], "y": l["y"] + l["h"] / 2, "h": l["h"]})
+    side = sorted(p["left"] for p in pieces if p["t"] in SIDEBAR)
+    side_x = side[len(side) // 2] if side else 0
+    side = [x for x in side if abs(x - side_x) < 20 * lines.scale]
+    found = []
+    for p in pieces:
+        if len(p["t"]) < 5 or p["h"] > 60 * lines.scale:
+            continue
+        name, y, x = _exact(p["t"], names, keys), p["y"], p["x"]
+        if not name:                                        # lange Namen stehen in zwei Zeilen
+            for q in pieces:
+                if 0.7 * p["h"] < q["y"] - p["y"] < 2.1 * max(p["h"], q["h"]) and abs(q["left"] - p["left"]) < 5 * p["h"]:
+                    if name := _exact(p["t"] + " " + q["t"], names, keys):
+                        y, x = (p["y"] + q["y"]) / 2, x if q["x"] is None else q["x"]
+                        break
+        if name:
+            found.append((name, x, p["left"], y, p["h"]))
+    cols = []                                               # linke Kante der Namen je Spalte
+    for x in sorted(f[1] for f in found if f[1] is not None):
+        if cols and x - cols[-1][-1] < 20 * lines.scale:
+            cols[-1].append(x)
+        else:
+            cols.append([x])
+    cols = [sorted(c)[len(c) // 2] for c in cols]
+    if not cols or not (len(side) >= 6 or len(found) >= 6 and len(cols) >= 2):
+        return [], 0
+    gaps = [b - a for a, b in zip(cols, cols[1:])]
+    pitch = min(gaps) if gaps else (cols[0] - side_x) / 1.098 if len(side) >= 6 and cols[0] > side_x else 15.5 * found[0][4]
+    out = []
+    for name, x, left, y, _ in found:
+        col = min(cols, key=lambda c: abs(c - (left + 0.187 * pitch if x is None else x)))
+        out.append((name, (col + 0.77 * pitch) / lines.scale, (y + 0.088 * pitch) / lines.scale))
+    return out, pitch / lines.scale

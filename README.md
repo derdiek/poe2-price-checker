@@ -29,7 +29,7 @@ Preise für Path-of-Exile-2-Items per Hotkey, ohne Anmeldung. Läuft unter Windo
 
 | Taste | Wirkung |
 |---|---|
-| Strg+E | Item unter der Maus prüfen. Liegt dort keines, Belohnungen im Bild lesen (z. B. Remnant mit offener Liste) |
+| Strg+E | Item unter der Maus prüfen. Liegt dort keines, Belohnungen im Bild lesen (z. B. Remnant mit offener Liste). Im Currency Exchange: Kurs an jedes Item schreiben, in der meistgehandelten Währung |
 | Esc | Fenster schließen |
 
 Strg+E lässt sich im Hauptfenster ändern. Die Tasten sind nur aktiv, wenn das Spiel im Vordergrund ist.

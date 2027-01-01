@@ -283,6 +283,50 @@ def copy_item(timeout=1.4, on_slow=None, stop=None, log=lambda s: None):
     return None
 
 
+class RAWINPUTDEVICE(ctypes.Structure):
+    _fields_ = [("usUsagePage", w.USHORT), ("usUsage", w.USHORT), ("dwFlags", w.DWORD), ("hwndTarget", w.HWND)]
+
+
+class RAWMOUSE(ctypes.Structure):           # RAWINPUTHEADER (24 Byte) + RAWMOUSE
+    _fields_ = [("header", ctypes.c_byte * (8 + 2 * ctypes.sizeof(ctypes.c_void_p))), ("usFlags", w.USHORT), ("pad", w.USHORT),
+                ("usButtonFlags", w.USHORT), ("usButtonData", w.USHORT), ("rest", ctypes.c_byte * 16)]
+
+
+u32.CreateWindowExW.restype = w.HWND
+u32.CreateWindowExW.argtypes = [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD, *[ctypes.c_int] * 4, w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID]
+u32.DestroyWindow.argtypes = [w.HWND]
+u32.GetRawInputData.argtypes = [w.LPARAM, w.UINT, w.LPVOID, ctypes.POINTER(w.UINT), w.UINT]
+
+
+class Wheel:
+    """Meldet das Mausrad, während das Spiel vorn ist. Nur lesend und nur zwischen open() und close()."""
+
+    def __init__(self):
+        self.hwnd = None
+
+    def open(self):
+        self.hwnd = u32.CreateWindowExW(0, "STATIC", None, 0, 0, 0, 0, 0, w.HWND(-3), None, None, None)     # HWND_MESSAGE
+        dev = RAWINPUTDEVICE(1, 2, 0x100, self.hwnd)                                                        # Maus, RIDEV_INPUTSINK
+        u32.RegisterRawInputDevices(ctypes.byref(dev), 1, ctypes.sizeof(dev))
+
+    def close(self):
+        if self.hwnd:
+            dev = RAWINPUTDEVICE(1, 2, 1, None)                                                             # RIDEV_REMOVE
+            u32.RegisterRawInputDevices(ctypes.byref(dev), 1, ctypes.sizeof(dev))
+            u32.DestroyWindow(self.hwnd)
+            self.hwnd = None
+
+    def turned(self):
+        """Seit dem letzten Aufruf am Rad gedreht?"""
+        msg, hit = w.MSG(), False
+        while self.hwnd and u32.PeekMessageW(ctypes.byref(msg), self.hwnd, 0xFF, 0xFF, 1):
+            raw, size = RAWMOUSE(), w.UINT(ctypes.sizeof(RAWMOUSE))
+            if u32.GetRawInputData(msg.lParam, 0x10000003, ctypes.byref(raw), ctypes.byref(size), ctypes.sizeof(raw.header)) not in (0, 0xFFFFFFFF):
+                hit = hit or bool(raw.usButtonFlags & 0x400)
+            u32.DefWindowProcW(w.HWND(self.hwnd), 0xFF, w.WPARAM(msg.wParam), w.LPARAM(msg.lParam))
+        return hit
+
+
 class HotkeyThread(threading.Thread):
     """Registriert die Tasten nur, solange PoE2 vorn ist. In anderen Programmen bleiben sie frei."""
 
