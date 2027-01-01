@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.48",
+  "de": ["LootScale hat jetzt ein eigenes Icon"],
+  "en": ["LootScale now has its own icon"]},
  {"version": "0.9.47",
   "de": ["Das Tool heißt jetzt LootScale. Einstellungen, Verknüpfungen und Updates bleiben, wie sie sind"],
   "en": ["The tool is now called LootScale. Settings, shortcuts and updates stay as they are"]},

@@ -13,7 +13,7 @@ h1,h2,h3{font-family:var(--head);line-height:1.12;letter-spacing:-.015em;margin:
 h1{font-weight:800;letter-spacing:-.03em;font-size:clamp(32px,4.4vw,46px)}h2{font-size:clamp(24px,2.6vw,30px)}h3{font-size:18px;margin-bottom:.25em}
 p{margin:0 0 1em;max-width:68ch}a{color:var(--link)}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
-header{background:var(--glow),var(--grad);color:#fff}header p{font-size:18.5px;margin:0}
+header .in{display:grid;grid-template-columns:72px 1fr;column-gap:20px;align-items:center}.logo{grid-row:span 2;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.3)}header{background:var(--glow),var(--grad);color:#fff}header p{font-size:18.5px;margin:0}
 nav{background:var(--deep)}nav.band{padding-block:6px}nav .in{display:flex;flex-wrap:wrap;gap:6px 24px}
 nav a{color:#fff;padding:10px 0;text-decoration:none}nav a:hover{text-decoration:underline}nav :focus-visible{outline-color:#fff}
 .card{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:clamp(18px,2.6vw,30px)}
@@ -56,7 +56,7 @@ input[type=number]{width:100px;font-variant-numeric:tabular-nums}
 .zone ol li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;line-height:32px;border-radius:50%;background:var(--brand);color:#fff;text-align:center;font-weight:700}
 pre{white-space:pre-wrap;font-size:13px;max-width:80ch}footer{font-size:14.5px;color:var(--soft)}
 @media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){.sides{grid-template-columns:minmax(0,1fr)}.sides fieldset>div{max-height:none;overflow:visible}.tier{flex-basis:110px}.find .go{flex:1 0 100%}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:640px){.logo{grid-row:auto;margin-bottom:8px}header p{grid-column:1/-1}.sides{grid-template-columns:minmax(0,1fr)}.sides fieldset>div{max-height:none;overflow:visible}.tier{flex-basis:110px}.find .go{flex:1 0 100%}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 tbody tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
 td{border:0;padding:2px 0;width:auto!important}td:first-child{grid-column:1/-1}
 td[data-l]::before{content:attr(data-l);display:block;font-size:14px;color:var(--soft)}input[type=number]{width:100%}

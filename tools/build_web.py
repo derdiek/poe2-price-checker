@@ -20,4 +20,6 @@ if len(sys.argv) > 1:
         (to / "index.html").write_text(html, "utf8", newline="\n")
     for f in ("item.js", "page.js", "page.css", "data.json", "de.json", "mods.json"):
         shutil.copy(W / f, out / "web" / f)
+    for f in ("favicon.ico", "apple-touch-icon.png", "icon.svg", "icon-small.svg"):      # aus build_icon.py
+        shutil.copy(R / "assets" / f, out / f)
     print("kopiert nach", out / "web")

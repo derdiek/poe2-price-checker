@@ -6,6 +6,7 @@ import time
 import tkinter as tk
 import webbrowser
 from datetime import datetime
+from pathlib import Path
 from tkinter import ttk
 
 from . import compare as cmp, i18n, scan, trade, update, win
@@ -115,6 +116,10 @@ class App:
         self.item = None
         self.history = []            # zuletzt geprüfte Items, neuestes zuerst
         self.root = tk.Tk()
+        try:
+            self.root.iconbitmap(default=str(Path(__file__).with_name("icon.ico")))      # gilt für alle Fenster
+        except tk.TclError:
+            pass
         self.root.report_callback_exception = self._callback_error
         self._style()
         self._main_window()

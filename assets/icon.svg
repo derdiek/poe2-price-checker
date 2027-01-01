@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f5fe0"/><stop offset="1" stop-color="#14234d"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe29a"/><stop offset="1" stop-color="#e0a030"/></linearGradient>
+</defs>
+<rect width="64" height="64" rx="14" fill="url(#b)"/>
+<g fill="none" stroke="#ffe29a" stroke-width="1.6" stroke-linejoin="round"><path d="M15 21 6 41h18zM49 15l-9 20h18z"/></g>
+<path d="M14 21.600 50 14.400" stroke="url(#g)" stroke-width="4.500" stroke-linecap="round"/>
+<path d="M29.800 13h4.400v36h8.300a2.500 2.500 0 0 1 0 5h-21a2.500 2.500 0 0 1 0-5h8.300z" fill="url(#g)"/>
+<circle cx="32" cy="13" r="4.600" fill="url(#g)"/>
+<path d="M4.500 41h21a10.500 8 0 0 1-21 0zM38.500 35h21a10.500 8 0 0 1-21 0z" fill="url(#g)"/>
+<path d="M10 28h10l4 5-9 9.500L6 33z" fill="#4fd8cf"/><path d="M10 28h10l-2 5h-6z" fill="#c9fffa"/><path d="M12 33h6l-3 9.500z" fill="#8ff0e9"/><path d="M18 33h6l-9 9.500z" fill="#25a59d"/>
+</svg>
