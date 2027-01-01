@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.35 (test version)
+PoE2 Price Checker 0.9.36 (test version)
 
 START
-1. Run PoE2PriceChecker-0.9.35.exe. No installation or login needed.
+1. Run PoE2PriceChecker-0.9.36.exe. No installation or login needed.
    The file is not signed, so Windows may show a SmartScreen warning.
    Please download it from derdiek.de only.
 2. Choose your league and, if needed, the language (Deutsch/English).
@@ -22,9 +22,10 @@ Ctrl+E  Check the item under the mouse. You can check several items in a row wit
        The list does not show the level, so the price is only a rough guide.
        More precise: hover the skill until its window with the level appears, then press
        Ctrl+E. The tool then searches only that gem at that level.
-       In the Currency Exchange item selection ("I Have", "I Want"), Ctrl+E writes the rate next to every item,
-       in the currency with the most volume. "17.4 : 1 chaos" means 17.4 of them for 1 chaos.
-       "18.3 chaos" means one costs 18.3 chaos. "~" marks low trading volume, "–" no rate.
+       In the Currency Exchange item selection ("I Have", "I Want"), Ctrl+E writes the rate next to every item.
+       Bold is roughly what one of them sells for, next to it the exchange ratio in the currency with the most volume.
+       "81.5 : 1 chaos  0.222 ex" means 81.5 of them for 1 chaos, one is worth 0.222 ex.
+       "18.3 chaos" means one sells for 18.3 chaos. "~" marks low trading volume, "–" no rate.
        A click, the mouse wheel or Esc removes the rates. After scrolling just press Ctrl+E again.
        The rates come from poe.ninja. If they are older than 10 minutes, the tool reloads them right away.
        Their time is shown at the top right. The rate in the game can still differ a little.

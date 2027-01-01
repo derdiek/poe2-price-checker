@@ -1377,15 +1377,21 @@ class Tags:
         font = ("Segoe UI", -size, "bold")
         for name, right, bottom in spots:
             hit = prices.ratio(name)
-            text, color = (hit[0], self.COLOR.get(hit[1], TEXT)) if hit else ("–", DIM)
+            text, pair, cur = hit or ("–", "", "")
+            color = self.COLOR.get("exalted" if pair else cur, TEXT) if hit else DIM
             n += bool(hit)
             if hit and prices.is_thin(name):
                 text = "~ " + text
-            y = bottom + pitch * 0.008
+            y = bottom + pitch * 0.02
             item = c.create_text(right - size * 0.45, y, text=text, anchor="e", font=font, fill=color)
             l, t_, r, b = c.bbox(item)
+            if pair:
+                small = c.create_text(l - size * 0.55, y, text=pair, anchor="e", font=("Segoe UI", -max(10, round(size * 0.85))), fill=self.COLOR.get(cur, DIM))
+                l = c.bbox(small)[0]
             c.create_rectangle(l - size * 0.35, y - size * 0.66, r + size * 0.35, y + size * 0.66, fill=BG, outline=LINE)
             c.tag_raise(item)
+            if pair:
+                c.tag_raise(small)
         x, y = max(s[1] for s in spots), min(s[2] for s in spots) - pitch * 0.3         # über der rechten Spalte ist Platz
         text = t("Kurse von {time}", time=f"{datetime.fromtimestamp(prices.stamp):%H:%M}") + (" …" if loading else "")
         item = c.create_text(x - size * 0.45, y, text=text, anchor="e", font=("Segoe UI", -size), fill=DIM)
