@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.42 (test version)
+PoE2 Price Checker 0.9.43 (test version)
 
 START
-1. Run PoE2PriceChecker-0.9.42.exe. No installation or login needed.
+1. Run PoE2PriceChecker-0.9.43.exe. No installation or login needed.
    The file is not signed, so Windows may show a SmartScreen warning.
    Please download it from derdiek.de only.
 2. Choose your league and, if needed, the language (Deutsch/English).
@@ -45,6 +45,8 @@ Drag windows by their title, the position is saved. Double-click the title to re
 
 IS THE COMPARISON SOUND?
 Hover over a listing: a tooltip shows its values next to yours.
+In the list, color and number show how many of the searched values match, e.g. 4/5: green all, yellow most, red few.
+The best matches are at the top, the cheapest first when the number is equal.
 ✓ matches, ↓ present but too low, ✕ missing. The listing's other values are shown below.
 Under "Recently checked" the tooltip shows the values of your own item.
 
@@ -55,7 +57,7 @@ GOOD TO KNOW
 - Armour pieces: the same goes for armour, evasion and energy shield (AR, EV, ES in the list), but the modifiers still count.
 - Confidence high/medium/low: how reliable the price is, with the reason.
 - "Rarely traded": the rate is based on very few sales and is uncertain.
-- Grey: unsold for over 3 days, so probably too expensive.
+- Grey price: unsold for over 3 days, so probably too expensive.
 - About 10 to 14 items in 5 minutes are possible, then the tool takes a short break.
   The main window shows how many are left. From 3 on, the price window warns you too. Other price tools count towards this.
 - "Locked by the trade site": the site sets the waiting time. It still applies after restarting the tool.

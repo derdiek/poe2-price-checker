@@ -65,6 +65,12 @@ def snapshot(mods, discount):
              "bound": m.manual if getattr(m, "manual", None) is not None else m.bound(discount)} for m in mods]
 
 
+def matches(wanted, raw, stats):
+    """-> (wie viele der gesuchten Werte passen, wie viele gesucht wurden)"""
+    rows = compare(wanted, raw, stats)[0]
+    return sum(r["state"] == "ok" for r in rows), len(rows)
+
+
 def compare(wanted, raw, stats):
     """-> (Zeilen zu den gesuchten Werten, übrige Modifier des Angebots)
     Zeile: text, own, value, state = ok | low (vorhanden, aber zu schwach) | missing"""

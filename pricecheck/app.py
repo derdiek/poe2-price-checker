@@ -27,6 +27,13 @@ VERDICT = {"scrap": ("VERSCHROTTEN", SCRAP), "maybe_scrap": ("EHER VERSCHROTTEN"
 SURE = {3: ("hoch", GREEN), 2: ("mittel", "#f2dc4e"), 1: ("niedrig", SCRAP)}
 RARITY = {"Normal": "#d0d0d0", "Magic": "#8f8fff", "Rare": "#ffff77", "Unique": "#d9793a", "Gem": "#1ba29b"}
 FONT = "Segoe UI"
+
+
+def match_color(ok, n):
+    """Grün: alle gesuchten Werte passen, gelb: die meisten, rot: weniger als 60 %."""
+    return GREEN if ok >= n else SURE[2][1] if ok >= n * .6 else SCRAP
+
+
 WIDTH = 500
 HISTORY = 10
 RESERVE = 4         # so viele Prüfungen lässt die Belohnungsliste für Items übrig
@@ -1292,22 +1299,29 @@ class Overlay(Movable):
         self.info.config(text=text, fg=WARN if s["warn"] or s["min_stale"] or r["relaxed"] or r.get("above") else DIM)
         g = self.list
         g.columnconfigure(1, weight=1)
-        for i, l in enumerate(r["listings"][:8]):
+        stats = self.app.parser.stats
+        fits = [cmp.matches(r["wanted"], l["item"], stats) if l.get("item") and r["wanted"] else (0, 0) for l in r["listings"]]
+        order = sorted(zip(fits, r["listings"]), key=lambda x: -x[0][0])      # die passendsten zuerst, bei Gleichstand bleibt die Preisfolge
+        for i, ((ok, n), l) in enumerate(order):
             stale = trade.is_stale(l)
             cells = [label(g, trade.fmt_price(l["amount"], l["currency"]), DIM if stale else GOLD, 9, True)]
             cells[0].grid(row=i, column=0, sticky="w")
-            name = l["name"] if len(l["name"]) < 46 else l["name"][:44] + "…"
-            cells.append(label(g, name, DIM if stale else TEXT, 9))
+            color = match_color(ok, n) if n else DIM if stale else TEXT
+            name = l["name"] if len(l["name"]) < 41 else l["name"][:39] + "…"
+            cells.append(label(g, name, color, 9))
             cells[1].grid(row=i, column=1, sticky="ew", padx=10)
+            if n:
+                cells.append(label(g, f"{ok}/{n}", color, 9, True))
+                cells[-1].grid(row=i, column=2, sticky="e", padx=(0, 10))
             main = r.get("main") and l.get("item") and cmp.properties(l["item"]).get(r["main"])
             unit = "DPS" if r.get("main") in trade.DPS else (r.get("main") or "").upper()       # AR, EV, ES wie unter Spielern üblich
             cells.append(label(g, f"{main:.0f} {unit}" if main else f"ilvl {l['ilvl']}" if l["ilvl"] else "", DIM, 9))
-            cells[2].grid(row=i, column=2, sticky="e")
+            cells[-1].grid(row=i, column=3, sticky="e")
             cells.append(label(g, age(l), WARN if stale else DIM, 9))
-            cells[3].grid(row=i, column=3, sticky="e", padx=(10, 0))
+            cells[-1].grid(row=i, column=4, sticky="e", padx=(10, 0))
             if l.get("item"):
                 self.tip.bind(cells, lambda tip, l=l: tip.listing(l, r["wanted"]))
-        label(g, t("Maus auf ein Angebot: Werte im Vergleich"), DIM, 8).grid(row=8, column=0, columnspan=4, sticky="w", pady=(2, 0))
+        label(g, t("Farbe: wie viele gesuchte Werte passen. Maus auf ein Angebot: Vergleich"), DIM, 8).grid(row=len(order), column=0, columnspan=5, sticky="w", pady=(2, 0))
         self._fit()
 
     # ---------- Bedienung ----------

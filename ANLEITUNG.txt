@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.42 (Testversion)
+PoE2 Price Checker 0.9.43 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.42.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.43.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
@@ -44,6 +44,8 @@ Fenster am Titel verschieben, die Position wird gemerkt. Doppelklick auf den Tit
 
 PASST DER VERGLEICH?
 Maus auf ein Angebot in der Liste: Ein Tooltip zeigt dessen Werte neben deinen.
+In der Liste zeigen Farbe und Zahl, wie viele gesuchte Werte passen, z. B. 4/5: grün alle, gelb die meisten, rot wenige.
+Die passendsten stehen oben, bei gleicher Zahl das günstigste zuerst.
 ✓ passt, ↓ vorhanden, aber zu niedrig, ✕ fehlt. Darunter stehen die übrigen Werte des Angebots.
 Unter "Zuletzt geprüft" zeigt der Tooltip die Werte deines eigenen Items.
 
@@ -54,7 +56,7 @@ GUT ZU WISSEN
 - Rüstungen: Dasselbe gilt für Rüstung, Ausweichen und Energieschild (in der Liste AR, EV, ES). Die Modifier zählen aber weiter mit.
 - Sicherheit hoch/mittel/niedrig: wie verlässlich der Preis ist, mit Begründung.
 - "Kaum gehandelt": Der Kurs beruht auf sehr wenigen Verkäufen und ist unsicher.
-- Grau: seit über 3 Tagen unverkauft, also vermutlich zu teuer.
+- Grauer Preis: seit über 3 Tagen unverkauft, also vermutlich zu teuer.
 - Etwa 10 bis 14 Items in 5 Minuten sind möglich, danach macht das Tool eine kurze Pause.
   Das Hauptfenster zeigt, wie viele noch gehen. Ab 3 warnt auch das Preisfenster. Andere Preis-Tools zählen mit.
 - "Von der Trade-Seite gesperrt": Die Seite nennt die Wartezeit. Sie gilt auch nach einem Neustart des Tools.
