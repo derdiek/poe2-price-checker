@@ -83,9 +83,11 @@ for cls, name in CLASSES:
         names = [BASES[b]["name"] for b in x["bases"] if BASES[b]["release_state"] == "released" and "demigods" not in BASES[b]["tags"]]
         if not names or "not_for_sale" in tags and cls != "Jewels": continue
         t = tags.split(",")
+        corrupt = {(2, "enchant", k) for f in x["mods"].get("corrupted", {}).values() for k in f if cls != "Relics"}      # durch Verderben
         attr = next((a[:-7] for a in t if a.endswith("_armour") and a[:-7] in ARMOUR), None)
         mods = {(int(g == "suffix"), "explicit", k) for g in ("prefix", "suffix") for f in x["mods"].get(g, {}).values() for k in f}
         mods |= {(int(v["generation_type"] == "suffix"), "desecrated", k) for k, v in DESECRATED.items() if allowed(v, t)}
+        mods |= corrupt
         if attr and cls in ("Gloves", "Boots", "Helmets", "Body Armours"): key = attr
         elif cls in ("Gloves", "Boots", "Helmets", "Body Armours"): continue
         else: key = frozenset(mods)

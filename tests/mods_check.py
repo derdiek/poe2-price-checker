@@ -8,9 +8,10 @@ for x in json.loads((R / "tests/corpus.json").read_text("utf8")):
     V = C[cls][4]; i = P.parse(text(it)); v = next((v for v in V if v[2] == base), None)
     if v is None and len(V) > 1:
         have = {m.prop for m in i.mods if m.kind == "prop"} & {"ar", "ev", "es"}; v = next((v for v in V if v[3] and set(v[3]) == have), V[0])
-    v = v or V[0]; ids = {d for k in v[4] for s in M[k][2] for d in s[2]}
-    for g in ("explicitMods", "desecratedMods", "fracturedMods"):
+    for g in ("explicitMods", "desecratedMods", "fracturedMods", "enchantMods"):
+        if g == "enchantMods" and (not it.get("corrupted") or cls == "Tablet"): continue
+        w = v or V[0]; ids = {d for k in w[4] if (M[k][0] == 2) == (g == "enchantMods") for s in M[k][2] for d in s[2]}
         for m in it.get(g, []):
             h = m["hash"].split(".", 1)[1].split(".", 1)[1]; n += 1
-            if not any(d.split(".", 1)[1].split("|")[0] == h for d in ids): bad.append((cls, v[0], g, m["description"][:80], [y.get("name") for y in m["mods"]]))
+            if not any(d.split(".", 1)[1].split("|")[0] == h for d in ids): bad.append((cls, w[0], g, m["description"][:80], [y.get("name") for y in m["mods"]]))
 print(n, "Modifier echter Angebote, nicht in der Auswahl:", len(bad)); [print("  ", *b) for b in bad[:60]]

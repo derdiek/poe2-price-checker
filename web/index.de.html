@@ -25,11 +25,10 @@
 
 <main class="band"><div class="in">
 <div class="card">
-<div class="modes"><button type="button" id="byText" aria-pressed="true">Item einfügen</button><button type="button" id="byHand" aria-pressed="false">Von 0 anfangen</button></div>
-<div id="paste"><label for="text">Kopiertes Item</label>
+<div id="paste"><label for="text">Kopiertes Item (oder leer lassen und von 0 anfangen)</label>
 <textarea id="text" spellcheck="false" autocomplete="off" placeholder="Hier klicken und Strg+V drücken" autofocus></textarea></div>
-<div id="choose" class="opts" hidden><label>Itemart<select id="kind"></select></label><label id="variantBox" hidden>Unterart<select id="variant"></select></label></div>
 <div class="opts">
+<div id="choose" hidden><label>Itemart<select id="kind"></select></label><label id="variantBox" hidden>Unterart<select id="variant"></select></label></div>
 <label>Liga<select id="league"></select></label>
 <label id="discountBox">Abschlag auf die Werte<select id="discount"><option value="0">0 %</option><option value="5">5 %</option><option value="10" selected>10 %</option><option value="15">15 %</option><option value="20">20 %</option><option value="25">25 %</option><option value="30">30 %</option><option value="40">40 %</option><option value="50">50 %</option></select></label>
 <label>Angebote<select id="status"><option value="securable">Sofortkauf</option><option value="available">Sofortkauf und Handel</option><option value="any">Alle, auch offline</option></select></label>
@@ -40,8 +39,8 @@
 </div>
 
 <section id="picker" class="card" hidden>
-<label for="find">Modifier suchen</label><input type="search" id="find" autocomplete="off" placeholder="zum Beispiel Leben">
-<div class="sides"><fieldset><legend>Präfixe</legend><div id="side0"></div></fieldset><fieldset><legend>Suffixe</legend><div id="side1"></div></fieldset></div>
+<div class="top"><div><label for="find">Modifier suchen</label><input type="search" id="find" autocomplete="off" placeholder="zum Beispiel Leben"></div><div id="props"></div></div>
+<div class="sides"><fieldset><legend>Präfixe</legend><div id="side0"></div></fieldset><fieldset><legend>Suffixe</legend><div id="side1"></div></fieldset><details id="corrupt"><summary>Verderbte Modifier</summary><div id="side2"></div></details></div>
 </section>
 
 <section id="result" class="card" hidden>
@@ -65,7 +64,7 @@
 <li><b>Suchen:</b> „Auf der Trade-Seite suchen“ öffnet die fertige Suche. Dort siehst du, was andere für ähnliche Items verlangen.</li>
 </ol>
 <h2>Item suchen, das du noch nicht hast</h2>
-<p>Klick oben auf „Von 0 anfangen“ und wähl die Itemart. Danach siehst du nur Modifier, die auf diesem Item möglich sind, mit ihren Stufen. Hak an, was du haben willst, und öffne die fertige Suche.</p>
+<p>Lass das Feld oben leer und wähl darunter die Itemart. Danach siehst du nur Modifier, die auf diesem Item möglich sind, mit ihren Stufen. Hak an, was du haben willst, und öffne die fertige Suche.</p>
 <h2>Tipps</h2>
 <ul>
 <li><b>Keine Treffer?</b> Klick auf „Lockerer“. Dann darf bei jedem Angebot ein Wert fehlen oder niedriger sein, außer den Pflichtwerten. Oder erhöh den Abschlag.</li>

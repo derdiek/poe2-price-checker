@@ -25,11 +25,10 @@
 
 <main class="band"><div class="in">
 <div class="card">
-<div class="modes"><button type="button" id="byText" aria-pressed="true">Paste an item</button><button type="button" id="byHand" aria-pressed="false">Start from scratch</button></div>
-<div id="paste"><label for="text">Copied item</label>
+<div id="paste"><label for="text">Copied item (or leave empty and start from scratch)</label>
 <textarea id="text" spellcheck="false" autocomplete="off" placeholder="Click here and press Ctrl+V" autofocus></textarea></div>
-<div id="choose" class="opts" hidden><label>Item type<select id="kind"></select></label><label id="variantBox" hidden>Variant<select id="variant"></select></label></div>
 <div class="opts">
+<div id="choose" hidden><label>Item type<select id="kind"></select></label><label id="variantBox" hidden>Variant<select id="variant"></select></label></div>
 <label>League<select id="league"></select></label>
 <label id="discountBox">Lower the values by<select id="discount"><option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select></label>
 <label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label>
@@ -40,8 +39,8 @@
 </div>
 
 <section id="picker" class="card" hidden>
-<label for="find">Find a modifier</label><input type="search" id="find" autocomplete="off" placeholder="for example life">
-<div class="sides"><fieldset><legend>Prefixes</legend><div id="side0"></div></fieldset><fieldset><legend>Suffixes</legend><div id="side1"></div></fieldset></div>
+<div class="top"><div><label for="find">Find a modifier</label><input type="search" id="find" autocomplete="off" placeholder="for example life"></div><div id="props"></div></div>
+<div class="sides"><fieldset><legend>Prefixes</legend><div id="side0"></div></fieldset><fieldset><legend>Suffixes</legend><div id="side1"></div></fieldset><details id="corrupt"><summary>Corrupted modifiers</summary><div id="side2"></div></details></div>
 </section>
 
 <section id="result" class="card" hidden>
@@ -65,7 +64,7 @@
 <li><b>Search:</b> “Search on the trade site” opens the finished search. There you see what others ask for similar items.</li>
 </ol>
 <h2>Search for an item you don’t have yet</h2>
-<p>Click “Start from scratch” at the top and choose the item type. You then only see modifiers that can appear on this item, with their tiers. Tick what you want and open the finished search.</p>
+<p>Leave the field at the top empty and choose the item type below it. You then only see modifiers that can appear on this item, with their tiers. Tick what you want and open the finished search.</p>
 <h2>Tips</h2>
 <ul>
 <li><b>No results?</b> Click “Looser”. Each listing may then lack one value or have it lower, except required ones. Or lower the values further.</li>

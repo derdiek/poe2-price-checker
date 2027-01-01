@@ -57,24 +57,46 @@ function message(...texts) {
   $('msg').replaceChildren(...texts.map(t => el('div', {textContent: t})));
 }
 
+/* Leeres Feld: Item von 0 zusammenstellen. Steht ein lesbares Item drin, gilt dieses. */
 async function read() {
-  if (building) return;
   const text = $('text').value, mine = ++run;
-  if (!text.trim()) { item = null; $('result').hidden = true; $('text').classList.remove('small'); message(); return; }
+  if (!text.trim()) return build();
+  let found;
   try {
     const parser = await ready;
     if (A.isGerman(text) && !parser.german) parser.german = new A.German(await (german = german || get('de.json')));
     if (mine !== run) return;
-    item = parser.parse(text);
+    found = parser.parse(text);
   } catch (e) {
     if (mine !== run) return;
-    item = null; $('result').hidden = true;
     german = A.isGerman(text) && !(e instanceof A.ParseError) ? null : german;
-    message(e instanceof A.ParseError ? T[e.message] : T.load);
+    await build();                                  // nichts Brauchbares: die Auswahl bleibt stehen
+    if (mine === run) message(e instanceof A.ParseError ? T[e.message] : T.load);
     return;
   }
-  $('text').classList.add('small');
+  building = false;
+  view();
+  item = found;
   start();
+}
+function view() {
+  $('result').classList.toggle('bar', building);
+  $('discountBox').hidden = building; $('choose').hidden = !building;
+  if (!building) $('picker').hidden = true;
+}
+async function build() {
+  const mine = run;
+  if (!lists) {
+    try { lists = await get('mods.json'); } catch { if (mine === run) message(T.load); return; }
+    $('kind').replaceChildren(el('option', {value: '', textContent: T.pick}), ...lists.classes.map((c, i) => el('option', {value: i, textContent: EN ? c[0] : c[1]})));
+  }
+  if (mine !== run) return;
+  const back = building && item;                    // war schon offen, nichts neu zeichnen
+  building = true;
+  view();
+  message();
+  if (back) return;
+  if (kind) showVariant(); else showClass();
 }
 
 /* Vorauswahl neu setzen: nach dem Einfügen und wenn Abschlag oder Basis geändert wird */
@@ -101,7 +123,7 @@ function start() {
 }
 
 function table() {
-  $('mods').hidden = !rows.length;
+  $('mods').hidden = !rows.length || !!item.built;
   $('rows').replaceChildren(...rows.map((r, i) => {
     const m = r.m, name = say(EN ? m.text : m.shown || m.text), tr = el('tr', {className: r.on ? '' : 'off'});
     const info = [m.tier && `${T.tier} ${m.tier}`, m.range && `${T.range} ${m.range}`, say(m.note), m.kind === 'prop' && r.on && T.prop].filter(Boolean).join(' · ');
@@ -137,9 +159,7 @@ function table() {
     }
     const text = el('span', {}, name);
     if (info) text.append(el('small', {textContent: info}));
-    const cell = el('td', {}, el('label', {}, tick, text));
-    if (r.tiers) cell.append(tierBox(r, name));
-    tr.append(cell, num('min'), num('max'), must);
+    tr.append(el('td', {}, el('label', {}, tick, text)), num('min'), num('max'), must);
     return tr;
   }));
   update();
@@ -202,12 +222,44 @@ function tierBox(r, name) {
       x.min = v && !x.m.lower ? v[0] : null;
       x.max = v && x.m.lower ? v[1] : null;
     });
-    table();
-  }}, el('option', {value: '', textContent: T.anyTier}),
+    fields(r.pick);
+    update();
+  }}, el('option', {value: '', textContent: r.m.range ? `${T.any} (${r.m.range})` : T.anyTier}),
   ...mod[3].map((t, i) => el('option', {value: i, textContent: `${T.tier} ${i + 1}: ${two ? T.avg + ' ' : ''}${span(t[part + 1])} (${T.from} ${t[0]})`})));
   box.value = r.pick.tier;
   box.setAttribute('aria-label', `${T.tier}: ${name}`);
   return box;
+}
+/* Eingaben zu einem Wert, direkt unter dem angehakten Modifier */
+function inputs(r, name) {
+  const num = k => {
+    const box = el('input', {type: 'number', step: 'any', placeholder: T[k], value: r[k] === null ? '' : r[k], oninput: e => {
+      r[k] = e.target.value === '' || !Number.isFinite(e.target.valueAsNumber) ? null : e.target.valueAsNumber;
+      if (r.m.kind === 'prop' && !r.on) { r.on = r.tick.checked = true; }
+      update();
+    }});
+    box.setAttribute('aria-label', `${T[k]}: ${name}`);
+    return box;
+  };
+  return r.m.value === null ? [] : [num('min'), num('max')];
+}
+function fields(p) {
+  if (!p.box) return;
+  p.box.replaceChildren(...p.rows.map(r => {
+    const name = !EN && r.m.shown || r.m.text, line = el('div', {className: 'line'});
+    if (p.rows.length > 1) line.append(el('small', {textContent: r.tiers || !r.m.range ? name : `${name} · ${r.m.range}`}));
+    if (!rows.includes(r)) { line.append(el('small', {textContent: T.twice})); return line; }
+    if (r.tiers) line.append(tierBox(r, name));
+    const c = el('input', {type: 'checkbox', checked: r.must, onchange: e => {
+      const all = need >= full();
+      r.must = e.target.checked;
+      need = all ? full() : Math.min(Math.max(need, 1), full());
+      update();
+    }});
+    line.append(...inputs(r, name), el('label', {className: 'req'}, c, T.must));
+    c.setAttribute('aria-label', `${T.must}: ${name}`);
+    return line;
+  }));
 }
 function choose(i) {
   const mod = lists.mods[i], p = {mod, tier: '', rows: []};
@@ -225,16 +277,17 @@ function choose(i) {
 function collect() {
   const was = need >= full();
   rows = item.props.slice();
-  const seen = new Map();
+  const seen = new Set();
   for (const p of picks.values()) for (const r of p.rows) {
     const id = r.m.ids[0];
-    if (seen.has(id)) { seen.get(id).m.note = T.twice; continue; }
-    if (r.m.note === T.twice) r.m.note = p.mod[1] ? T.des : '';
-    seen.set(id, r);
+    if (seen.has(id)) continue;
+    seen.add(id);
     rows.push(r);
   }
   need = was ? full() : Math.min(Math.max(need, 1), full());
-  table();
+  item.corrupted = [...picks.values()].some(p => p.mod[0] === 2);       // sonst schließt die Suche verderbte Items aus
+  for (const p of picks.values()) fields(p);
+  update();
 }
 function showClass() {
   const c = lists.classes[$('kind').value], box = $('variant');
@@ -245,11 +298,11 @@ function showClass() {
   showVariant();
 }
 function showVariant() {
-  const c = lists.classes[$('kind').value], v = c[4][$('variant').value || 0], name = EN ? c[0] : c[1], sub = EN ? v[0] : v[1];
+  const c = lists.classes[$('kind').value], v = c[4][$('variant').value || 0];
   kind = v;
   const prop = (prop, text, on) => ({m: {text, shown: '', kind: 'prop', prop, value: 0, ids: [], note: '', range: '', key: false, lower: false}, on, min: on ? 1 : null, max: null, must: false});
   const weapon = c[2].startsWith('weapon') && !/wand|staff|sceptre|trap/.test(c[2].replace('warstaff', '')), armour = /^armour\.(?!quiver)/.test(c[2]);
-  item = {built: true, rarity: 'Rare', category: c[2], base: v[2], exact: !!v[2], limit: c[3], name, mods: [], unknown: [], corrupted: false,
+  item = {built: true, rarity: 'Rare', category: c[2], base: v[2], exact: !!v[2], limit: c[3], name: '', mods: [], unknown: [], corrupted: false,
     props: [...(weapon ? [prop('dps', 'DPS gesamt', false), prop('pdps', 'Physische DPS', false), prop('edps', 'Elementare DPS', false)] : []),
       ...(armour ? [['ar', 'Rüstung'], ['ev', 'Ausweichen'], ['es', 'Energieschild']].filter(([p]) => !v[3].length || v[3].includes(p)).map(([p, t]) => prop(p, t, v[3].includes(p))) : [])]};
   const same = new Map(v[4].map(i => [sign(lists.mods[i]), i])), gone = [], kept = new Map();
@@ -260,9 +313,14 @@ function showVariant() {
   } else gone.push(title(p.mod).replace(/\n/g, ' / '));
   picks = kept;
   message(...(gone.length ? [T.gone + gone.join('; ')] : []));
-  $('name').textContent = name;
-  $('info').textContent = sub;
+  $('name').textContent = $('info').textContent = '';
   $('baseBox').hidden = true;
+  $('props').hidden = !item.props.length;
+  $('props').replaceChildren(...item.props.map(r => {
+    const text = say(r.m.text);
+    r.tick = el('input', {type: 'checkbox', checked: r.on, onchange: e => { r.on = e.target.checked; update(); }});
+    return el('div', {className: 'line'}, el('label', {}, r.tick, text), ...inputs(r, text));
+  }));
   $('picker').hidden = $('result').hidden = false;
   need = Infinity;
   listMods();
@@ -270,34 +328,26 @@ function showVariant() {
 }
 function listMods() {
   const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
-  for (const side of [0, 1]) {
-    const found = kind[4].map(i => lists.mods[i]).filter(m => m[0] === side && words.every(w => m[2].some(s => (s[0] + ' ' + s[1]).toLowerCase().includes(w))));
+  for (const side of [0, 1, 2]) {
+    const found = kind[4].map(i => lists.mods[i]).filter(m => m[0] === side && (picks.has(sign(m)) || words.every(w => m[2].some(s => (s[0] + ' ' + s[1]).toLowerCase().includes(w)))));
     if (!EN) found.sort((a, b) => a[1] - b[1] || title(a).replace(/^[+#% ]+/, '').localeCompare(title(b).replace(/^[+#% ]+/, ''), 'de'));
-    $('side' + side).replaceChildren(...(found.length ? found : [null]).map(m => {
-      if (!m) return el('p', {textContent: T.nothing});
-      const key = sign(m), text = el('span', {}, title(m));
+    if (side === 2) { $('corrupt').hidden = !kind[4].some(i => lists.mods[i][0] === 2); if (found.length && words.length || found.some(m => picks.has(sign(m)))) $('corrupt').open = true; }
+    found.sort((a, b) => picks.has(sign(b)) - picks.has(sign(a)));      // Angehaktes steht beim Suchen und Wechseln oben
+    $('side' + side).replaceChildren(...found.map(m => {
+      const key = sign(m), text = el('span', {}, title(m)), box = el('div', {className: 'more'}), cell = el('div', {className: 'mod'});
       if (m[1]) text.append(el('small', {textContent: T.des}));
-      return el('label', {}, el('input', {type: 'checkbox', checked: picks.has(key), onchange: e => {
+      const show = () => { const p = picks.get(key); if (p) p.box = box; box.hidden = !p; cell.classList.toggle('on', !!p); };
+      cell.append(el('label', {}, el('input', {type: 'checkbox', checked: picks.has(key), onchange: e => {
         if (e.target.checked) picks.set(key, choose(lists.mods.indexOf(m))); else picks.delete(key);
+        show();
         collect();
-      }}), text);
-    }));
+      }}), text), box);
+      show();
+      if (picks.has(key)) fields(picks.get(key));
+      return cell;
+    }), ...(found.some(m => !words.length || !picks.has(sign(m))) ? [] : [el('p', {textContent: T.nothing})]));
   }
 }
-async function mode(build) {
-  building = build; run++;
-  $('byText').setAttribute('aria-pressed', !build); $('byHand').setAttribute('aria-pressed', build);
-  $('paste').hidden = $('discountBox').hidden = build; $('choose').hidden = !build;
-  item = null; $('result').hidden = true; $('picker').hidden = true; message();
-  if (!build) return read();
-  if (!lists) {
-    try { lists = await get('mods.json'); } catch { if (building) message(T.load); return; }
-    $('kind').replaceChildren(el('option', {value: '', textContent: T.pick}), ...lists.classes.map((c, i) => el('option', {value: i, textContent: EN ? c[0] : c[1]})));
-  }
-  if (building) showClass();
-}
-$('byText').addEventListener('click', () => mode(false));
-$('byHand').addEventListener('click', () => mode(true));
 $('kind').addEventListener('change', showClass);
 $('variant').addEventListener('change', showVariant);
 $('find').addEventListener('input', listMods);
@@ -309,9 +359,9 @@ $('need').addEventListener('change', e => { need = Number(e.target.value); updat
 for (const id of ['league', 'status']) $(id).addEventListener('change', () => { save(); if (item) update(); });
 $('discount').addEventListener('change', () => { save(); start(); });
 $('base').addEventListener('change', start);
-$('clear').addEventListener('click', () => { if (building) { picks.clear(); $('find').value = ''; $('kind').value = ''; showClass(); return; } $('text').value = ''; $('base').checked = false; read(); $('text').focus(); });
+$('clear').addEventListener('click', () => { $('text').value = $('find').value = $('kind').value = ''; $('base').checked = false; kind = item = null; picks.clear(); read(); $('text').focus(); });
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('go').href); $('copy').textContent = T.copied; } catch { message(T.fail); }
 });
-if (location.hash === '#build') mode(true); else if ($('text').value) read();                        // Browser stellt den Text beim Zurückgehen wieder her
+read();                                              // der Browser stellt den Text beim Zurückgehen wieder her
 })();
