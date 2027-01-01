@@ -263,6 +263,9 @@ def _open(url, body=None):
         return json.load(r), r.headers
 
 
+PRICE_FILTER = {"exalted", "chaos", "divine", "annul", "regal", "vaal", "alch", "aug", "transmute", "mirror"}     # einzeln filterbar
+
+
 class NewestFirst:
     """Sperre, bei der das zuletzt geprüfte Item zuerst drankommt, denn das steht im Fenster."""
 
@@ -392,7 +395,8 @@ class Client:
                 it = x["item"]
                 res.append({"amount": p["amount"], "currency": p["currency"], "indexed": x["listing"].get("indexed", ""),
                             "name": " ".join(filter(None, (it.get("name"), it.get("typeLine")))),
-                            "stack": it.get("stackSize") or 1, "ilvl": it.get("ilvl"), "corrupted": bool(it.get("corrupted")), "item": it})
+                            "stack": it.get("stackSize") or 1, "ilvl": it.get("ilvl"), "corrupted": bool(it.get("corrupted")), "item": it,
+                            "account": (x["listing"].get("account") or {}).get("name", "")})
         self.memo[key] = (time.time(), res)
         return res
 
@@ -637,6 +641,24 @@ class Client:
                     "wanted": compare.snapshot(steps[level][0] or active, discount),
                     "url": f"{BASE}/trade2/search/poe2/{urllib.parse.quote(self.league)}/{urllib.parse.quote(r['id'])}"}
 
+
+    def offer_url(self, offer, status="securable"):
+        """Link, der auf der Trade-Seite nur dieses Angebot zeigt, None ohne Verkäufer. Kostet keine Anfrage.
+        Gekauft wird dort, denn dafür braucht es die Anmeldung, und die hat dieses Tool nicht."""
+        it, account = offer.get("item") or {}, offer.get("account")
+        if not account or not (it.get("baseType") or it.get("typeLine")):
+            return None
+        trade = {"account": {"input": account}}
+        if offer["currency"] in PRICE_FILTER:
+            trade["price"] = {"option": offer["currency"], "min": offer["amount"], "max": offer["amount"]}
+        filters = {"trade_filters": {"filters": trade}}
+        if offer.get("ilvl"):
+            filters["type_filters"] = {"filters": {"ilvl": {"min": offer["ilvl"], "max": offer["ilvl"]}}}
+        q = {"status": {"option": status}, "type": it.get("baseType") or it["typeLine"], "stats": [{"type": "and", "filters": []}], "filters": filters}
+        if it.get("rarity") == "Unique" and it.get("name"):
+            q["name"] = it["name"]
+        text = json.dumps({"query": q, "sort": {"price": "asc"}}, ensure_ascii=False, separators=(",", ":"))
+        return f"{BASE}/trade2/search/poe2/{urllib.parse.quote(self.league)}?q={urllib.parse.quote(text, safe='')}"
 
     def market_price(self, name, prices):
         """Mittlerer Angebotspreis in Exalted für ein Item ohne Kurs, None ohne Angebote."""

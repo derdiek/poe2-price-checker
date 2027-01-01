@@ -1436,7 +1436,12 @@ class Overlay(Movable):
             cells[-1].grid(row=i, column=4, sticky="e", padx=(10, 0))
             if l.get("item"):
                 self.tip.bind(cells, lambda tip, l=l: tip.listing(l, r["wanted"]))
+            if url := self.app.client.offer_url(l, self.app.cfg["status"]):
+                for c in cells:
+                    c.config(cursor="hand2")
+                    c.bind("<ButtonRelease-1>", lambda e, url=url: webbrowser.open(url))
         label(g, t("Farbe: wie viele gesuchte Werte passen. Maus auf ein Angebot: Vergleich"), DIM, 8).grid(row=len(order), column=0, columnspan=5, sticky="w", pady=(2, 0))
+        label(g, t("Klick auf ein Angebot: auf der Trade-Seite öffnen und dort kaufen"), DIM, 8).grid(row=len(order) + 1, column=0, columnspan=5, sticky="w")
         self._fit()
 
     # ---------- Bedienung ----------

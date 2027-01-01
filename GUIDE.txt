@@ -1,4 +1,4 @@
-PoE2 Price Checker 0.9.45 (test version)
+PoE2 Price Checker 0.9.46 (test version)
 
 START
 1. Run PoE2PriceChecker.exe. No installation or login needed.
@@ -48,6 +48,8 @@ Hover over a listing: a tooltip shows its values next to yours.
 In the list, color and number show how many of the searched values match, e.g. 4/5: green all, yellow most, red few.
 The best matches are at the top, the cheapest first when the number is equal.
 ✓ matches, ↓ present but too low, ✕ missing. The listing's other values are shown below.
+Click a listing to open exactly that one on the trade site. If you are logged in there, you can buy it.
+The tool itself buys nothing and does not know your login.
 Under "Recently checked" the tooltip shows the values of your own item.
 
 GOOD TO KNOW

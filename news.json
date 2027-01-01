@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.46",
+  "de": ["Klick auf ein Angebot in der Liste öffnet genau dieses auf der Trade-Seite, dort kannst du es kaufen"],
+  "en": ["Click a listing to open exactly that one on the trade site, where you can buy it"]},
  {"version": "0.9.45",
   "de": ["Version und Updates stehen im Hauptfenster, mit kurzen Neuigkeiten", "Updates lassen sich mit einem Klick installieren"],
   "en": ["The main window shows your version and new updates with short patch notes", "Install updates with one click"]},

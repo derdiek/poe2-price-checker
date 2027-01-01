@@ -1,4 +1,4 @@
-PoE2 Price Checker 0.9.45 (Testversion)
+PoE2 Price Checker 0.9.46 (Testversion)
 
 START
 1. PoE2PriceChecker.exe starten. Installation und Anmeldung sind nicht nötig.
@@ -47,6 +47,8 @@ Maus auf ein Angebot in der Liste: Ein Tooltip zeigt dessen Werte neben deinen.
 In der Liste zeigen Farbe und Zahl, wie viele gesuchte Werte passen, z. B. 4/5: grün alle, gelb die meisten, rot wenige.
 Die passendsten stehen oben, bei gleicher Zahl das günstigste zuerst.
 ✓ passt, ↓ vorhanden, aber zu niedrig, ✕ fehlt. Darunter stehen die übrigen Werte des Angebots.
+Klick auf ein Angebot öffnet genau dieses auf der Trade-Seite. Bist du dort angemeldet, kannst du es kaufen.
+Das Tool selbst kauft nichts und kennt deine Anmeldung nicht.
 Unter "Zuletzt geprüft" zeigt der Tooltip die Werte deines eigenen Items.
 
 GUT ZU WISSEN

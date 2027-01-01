@@ -114,6 +114,7 @@ EN = {
     # Tooltip
     "{a} von {b} gesuchten Werten passen": "{a} of {b} searched values match", "Angebot": "Listing", "Dein Item": "Your item",
     "fehlt": "missing", "Weitere Werte": "Other values", "● = danach wird gesucht": "● = included in the search",
+    "Klick auf ein Angebot: auf der Trade-Seite öffnen und dort kaufen": "Click a listing to open it on the trade site and buy it there",
     "Farbe: wie viele gesuchte Werte passen. Maus auf ein Angebot: Vergleich": "Color: how many of the searched values match. Hover over a listing to compare",
     # Preisliste und Scan
     "{p} / Stück": "{p} each", "kaum gehandelt": "rarely traded", "Marktangebot": "market listing", "Marktangebot, Level unbekannt": "market listing, level unknown", "kein Kurs": "no rate",
