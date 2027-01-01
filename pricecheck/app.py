@@ -1277,7 +1277,8 @@ class Overlay(Movable):
         text = t("{n} Treffer, {desc}.", n=total, desc=r["desc"]) + " " + (
             t("Spanne der {n} günstigsten.", n=r.get("span", s["count"])) if r["total"] > r.get("span", s["count"]) else t("Spanne aller Angebote."))
         if r.get("above"):
-            text += "\n" + t("Die meisten Vergleichswaffen haben viel mehr DPS. Deine ist vermutlich weniger wert.")
+            text += "\n" + (t("Die meisten Vergleichswaffen haben viel mehr DPS. Deine ist vermutlich weniger wert.") if r["main"] in trade.DPS
+                            else t("Die meisten Vergleichsitems haben viel höhere Abwehrwerte. Deins ist vermutlich weniger wert."))
         if s["stale"]:
             text += "\n" + (t("{a} von {b} stehen seit über 3 Tagen, die Mitte zählt nur neuere.", a=s["stale"], b=s["count"])
                             if s["fresh_only"] else t("{a} von {b} stehen seit über 3 Tagen.", a=s["stale"], b=s["count"]))
@@ -1298,8 +1299,9 @@ class Overlay(Movable):
             name = l["name"] if len(l["name"]) < 46 else l["name"][:44] + "…"
             cells.append(label(g, name, DIM if stale else TEXT, 9))
             cells[1].grid(row=i, column=1, sticky="ew", padx=10)
-            dps = r.get("dps") and l.get("item") and cmp.properties(l["item"]).get(r["dps"])
-            cells.append(label(g, f"{dps:.0f} DPS" if dps else f"ilvl {l['ilvl']}" if l["ilvl"] else "", DIM, 9))
+            main = r.get("main") and l.get("item") and cmp.properties(l["item"]).get(r["main"])
+            unit = "DPS" if r.get("main") in trade.DPS else (r.get("main") or "").upper()       # AR, EV, ES wie unter Spielern üblich
+            cells.append(label(g, f"{main:.0f} {unit}" if main else f"ilvl {l['ilvl']}" if l["ilvl"] else "", DIM, 9))
             cells[2].grid(row=i, column=2, sticky="e")
             cells.append(label(g, age(l), WARN if stale else DIM, 9))
             cells[3].grid(row=i, column=3, sticky="e", padx=(10, 0))

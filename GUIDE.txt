@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.41 (test version)
+PoE2 Price Checker 0.9.42 (test version)
 
 START
-1. Run PoE2PriceChecker-0.9.41.exe. No installation or login needed.
+1. Run PoE2PriceChecker-0.9.42.exe. No installation or login needed.
    The file is not signed, so Windows may show a SmartScreen warning.
    Please download it from derdiek.de only.
 2. Choose your league and, if needed, the language (Deutsch/English).
@@ -52,6 +52,7 @@ GOOD TO KNOW
 - Prices are asking prices, not actual sale prices.
 - "Scrap" appears when comparable items have a median below 1 ex. You can change the limit.
 - Weapons: if most listings have much higher DPS than yours, the tool searches for similar DPS. The other modifiers then count less.
+- Armour pieces: the same goes for armour, evasion and energy shield (AR, EV, ES in the list), but the modifiers still count.
 - Confidence high/medium/low: how reliable the price is, with the reason.
 - "Rarely traded": the rate is based on very few sales and is uncertain.
 - Grey: unsold for over 3 days, so probably too expensive.
