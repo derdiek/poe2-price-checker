@@ -34,13 +34,24 @@ class Ocr:
 
     def read(self, left, top, right, bottom, factor=1.6, again=False):
         """again: einen Ausschnitt der letzten Aufnahme noch einmal lesen, Koordinaten darin statt auf dem Bildschirm."""
+        r = self._ask(f"{'alt' if again else 'neu'} {left} {top} {right - left} {bottom - top} {factor:.3f}")
+        out = Lines(in_order(r.get("lines") or []))
+        out.raw, out.scale = r.get("lines") or [], r.get("scale") or 1.0
+        return out
+
+    def bright(self, spots, width, height):
+        """Helligkeit gleich großer Ausschnitte der letzten Aufnahme, je Ausschnitt eine Liste von Zeilen."""
+        cells = self._ask(f"hell {width} {height} " + " ".join(f"{x},{y}" for x, y in spots))["cells"]
+        return [[list(bytes.fromhex(c[i:i + 2 * width])) for i in range(0, len(c), 2 * width)] for c in cells]
+
+    def _ask(self, command):
         with self.lock:
             self.start()
             proc = self.proc
             guard = threading.Timer(20, proc.kill)
             guard.start()
             try:
-                proc.stdin.write(f"{'alt' if again else 'neu'} {left} {top} {right - left} {bottom - top} {factor:.3f}\n")
+                proc.stdin.write(command + "\n")
                 proc.stdin.flush()
                 line = proc.stdout.readline()
             except OSError:
@@ -52,9 +63,7 @@ class Ocr:
         r = json.loads(line)
         if r.get("error"):
             raise ScanError(t(r["error"]))
-        out = Lines(in_order(r.get("lines") or []))
-        out.raw, out.scale = r.get("lines") or [], r.get("scale") or 1.0
-        return out
+        return r
 
     def stop(self):
         if self.proc and self.proc.poll() is None:
@@ -250,7 +259,7 @@ def read_exchange(ocr, rect, lines, ids, german=None):
     """Exchange suchen und, wenn es da ist, nur das Fenster noch einmal in der besten Größe lesen: das findet, was im Gesamtbild fehlte."""
     spots, pitch, left = exchange(lines, ids, german)
     if not spots:
-        return [], 0
+        return [], 0, set()
     width, height = rect[2] - rect[0], rect[3] - rect[1]
     left = int(left)
     close = ocr.read(left, 0, min(width, int(left + 4.3 * pitch)), height, max(1.0, min(2.2, 475 / pitch)), True)
@@ -258,4 +267,34 @@ def read_exchange(ocr, rect, lines, ids, german=None):
         x += left
         near = [s for s in spots if abs(s[1] - x) < 0.3 * pitch and abs(s[2] - y) < 0.1 * pitch]
         spots = [s for s in spots if s not in near] + [(name, x, y)]
-    return spots, pitch
+    return spots, pitch, missing(ocr, spots, pitch, [*lines, *close])
+
+
+def _digit(cell, pitch):
+    """Steht oben links im Symbol eine Ziffer? Der Ausschnitt wird am hellen Rahmen des Felds ausgerichtet, dann zählen helle Punkte
+    mit tiefschwarzem Rand: So zeichnet das Spiel Zahlen, die Symbole haben an dieser Stelle keinen."""
+    e, wide, high = pitch / 297, len(cell[0]), len(cell)
+    step = max(1, round(1.4 * e))
+
+    def edge(lines, first, last):                           # durchgehend hell und gleich danach dunkel
+        return max(range(int(first * e), int(last * e)), key=lambda i: sorted(lines[i])[len(lines[i]) // 5] - sum(lines[i + step]) / len(lines[i + step]))
+    left = edge([[row[x] for row in cell[int(30 * e):int(44 * e)]] for x in range(wide)], 7, 18)
+    top = edge([row[int(16 * e):int(30 * e)] for row in cell], 16, 30)
+    xs = range(left + round(2.5 * e), left + round(7 * e) + 1)
+    ys = range(top + round(4 * e), min(high, top + round(18 * e)))
+    r, n = max(1, round(2.2 * e)), 0
+    for y in ys:
+        for x in xs:
+            if cell[y][x] >= 170 and min(min(row[max(0, x - r):x + r + 1]) for row in cell[max(0, y - r):y + r + 1]) <= 42:
+                n += 1
+    return n > 0.145 * len(xs) * len(ys)
+
+
+def missing(ocr, spots, pitch, texts):
+    """Namen der Items ohne Bestand. Das Spiel schreibt die Stückzahl oben links ins Symbol, ohne Bestand steht dort nichts."""
+    at = [(int(x - pitch), int(y - 0.25 * pitch)) for _, x, y in spots]
+    cells = ocr.bright(at, round(0.11 * pitch), round(0.16 * pitch))
+    none = {s[0] for s, c in zip(spots, cells) if not _digit(c, pitch)}
+    if len(none) == len(spots) and not any("have" in s.lower().split() or "habe" in s.lower().split() for s in texts):
+        return set()                                        # vielleicht das Fenster "I Want" ganz ohne Stückzahlen
+    return none

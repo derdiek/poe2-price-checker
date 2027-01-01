@@ -406,7 +406,7 @@ class App:
                 if fine:
                     lines = self.ocr.read(0, 0, rect[2] - rect[0], rect[3] - rect[1], 1.6, True)
                     self.post(self.busy.step, 0.8)
-                spots, pitch = scan.read_exchange(self.ocr, rect, lines, prices.ids, self.parser.german.items) if isinstance(lines, scan.Lines) else ([], 0)
+                spots, pitch, none = scan.read_exchange(self.ocr, rect, lines, prices.ids, self.parser.german.items) if isinstance(lines, scan.Lines) else ([], 0, set())
                 if spots:                           # Currency Exchange: Preise direkt an die Items schreiben
                     if rewards:
                         rewards.set()
@@ -415,7 +415,7 @@ class App:
                     self.post(self.busy.step, 0.9)
                     if not prices.ready(12):
                         raise scan.ScanError(t("Kurse werden noch geladen."))
-                    self.post(self.tags.show, spots, pitch, prices, rect, hwnd)
+                    self.post(self.tags.show, spots, pitch, prices, rect, hwnd, none)
                     return
             if isinstance(lines, scan.Lines):
                 gem = scan.hovered_gem(lines, (cur[0] - rect[0], cur[1] - rect[1]), gems, self.parser.german.items)
@@ -1414,9 +1414,10 @@ class Tags:
             self.wheel.close()
             self.win.withdraw()
 
-    def show(self, spots, pitch, prices, rect, hwnd):
+    def show(self, spots, pitch, prices, rect, hwnd, none=()):
+        """none: Items ohne Bestand, ihre Preise bleiben grau."""
         self.hide()
-        self.what = spots, pitch, prices, rect
+        self.what = spots, pitch, prices, rect, none
         old = prices.outdated()
         n = self._draw(old)
         before = win.foreground()
@@ -1437,7 +1438,7 @@ class Tags:
                              daemon=True).start()
 
     def _draw(self, loading=False):
-        spots, pitch, prices, rect = self.what
+        spots, pitch, prices, rect, none = self.what
         c, n = self.canvas, 0
         c.delete("all")
         size = max(11, round(pitch * 0.05))
@@ -1445,7 +1446,7 @@ class Tags:
         for name, right, bottom in spots:
             hit = prices.ratio(name)
             text, pair, cur = hit or ("–", "", "")
-            color = self.COLOR.get("exalted" if pair else cur, TEXT) if hit else DIM
+            color = self.COLOR.get("exalted" if pair else cur, TEXT) if hit and name not in none else DIM
             n += bool(hit)
             if hit and prices.is_thin(name):
                 text = "~ " + text
@@ -1453,7 +1454,7 @@ class Tags:
             item = c.create_text(right - size * 0.45, y, text=text, anchor="e", font=font, fill=color)
             l, t_, r, b = c.bbox(item)
             if pair:
-                small = c.create_text(l - size * 0.55, y, text=pair, anchor="e", font=("Segoe UI", -max(10, round(size * 0.85))), fill=self.COLOR.get(cur, DIM))
+                small = c.create_text(l - size * 0.55, y, text=pair, anchor="e", font=("Segoe UI", -max(10, round(size * 0.85))), fill=DIM if name in none else self.COLOR.get(cur, DIM))
                 l = c.bbox(small)[0]
             c.create_rectangle(l - size * 0.35, y - size * 0.66, r + size * 0.35, y + size * 0.66, fill=BG, outline=LINE)
             c.tag_raise(item)

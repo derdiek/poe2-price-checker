@@ -31,3 +31,11 @@ p.traded = {ids["Orb of Alchemy"]: ("chaos", 20.0), ids["Divine Orb"]: ("chaos",
 assert [p.ratio(x) for x in ("Orb of Alchemy", "Divine Orb", "Chaos Orb", "Exalted Orb", "Regal Orb", "Vaal Orb")] == [
     ("0,9 ex", "20 : 1 chaos", "chaos"), ("329 ex", "18,3 chaos", "chaos"), ("1 ex", "", "exalted"), ("331 : 1 div", "", "divine"), ("4 : 1 unbekannt", "", "unbekannt"), None]
 print("Exchange-Prüfung bestanden:", len(want), "Items, drei Auflösungen")
+
+# Bestand: Ecken der Symbole aus einem echten Bild, 12 Items davon ohne Stückzahl
+d = json.load(open("tests/exchange_stock.json"))
+none = {n for n, c in d["cells"].items() if not scan._digit([list(bytes.fromhex(r)) for r in c], d["pitch"])}
+assert none == {"Perfect Orb of Transmutation", "Perfect Regal Orb", "Greater Exalted Orb", "Perfect Exalted Orb", "Greater Chaos Orb",
+                "Perfect Chaos Orb", "Orb of Annulment", "Fracturing Orb", "Hinekora's Lock", "Mirror of Kalandra", "Cryptic Key",
+                "Perfect Jeweller's Orb"}, none
+print("Bestand-Prüfung bestanden:", len(none), "ohne,", len(d["cells"]) - len(none), "mit")
