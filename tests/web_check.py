@@ -15,6 +15,8 @@ fs.writeFileSync(process.argv[3],JSON.stringify(out));"""
 texts = []
 for r in json.loads((R / "tests/corpus.json").read_text("utf8")):
     t = text(r["item"]); texts += [t, to_german(t)[0]]
+from affinity_check import ITEMS
+texts += ITEMS
 def py(t):
     i = P.parse(t); steps, start = Client.plan(Client.__new__(Client), i); mods, need, _ = steps[start]
     return dict(base=i.base, name=i.name, cat=i.category, ilvl=i.ilvl, q=i.quality, cor=i.corrupted, gem=[i.gem_level or 0, i.gem_sockets or 0], unknown=i.unknown,

@@ -7,6 +7,7 @@ from .i18n import t as tr
 
 NUM = r"[+-]?\d+(?:\.\d+)?"
 ROLL = re.compile(r"(?<=\d)\(-?[\d.]+(?:--?[\d.]+)?\)")          # 94(80-99) -> 94
+OPEN = re.compile(r"\((?:\.\.\.|…)\)")                    # "Grants Lesser Assault Affinity(...)": zufällig aus vielen gewählt
 TAG = re.compile(r" \((rune|added rune|enchant|implicit|desecrated|crafted|fractured|mutated|scourge)\)$")
 HEADER = re.compile(r'^\{ (?P<kind>[^"—(]*?)\s*(?:"(?P<name>[^"]*)")?\s*(?:\((?:Tier|Rank): (?P<tier>\d+)\))?\s*(?:—.*)?\}$')
 EXPLICIT_GROUPS = ("explicit", "fractured", "crafted", "desecrated")
@@ -291,13 +292,13 @@ class Parser:
             for n in range(min(len(lines) - i, 5), 0, -1):
                 chunk, k = [], kind
                 for line in lines[i:i + n]:
-                    line = line.replace(" — Unscalable Value", "")
+                    line = OPEN.sub("", line.replace(" — Unscalable Value", ""))
                     while m := TAG.search(line):
                         k = {"added rune": "rune", "mutated": "explicit", "scourge": "explicit"}.get(m[1], m[1])
                         line = line[:m.start()]
                     chunk.append(re.sub(r"(?<=\d),(?=\d{3})", "", ROLL.sub("", line)))
                 if self._add(it, "\n".join(chunk), k, tier):
-                    if advanced and not any(ROLL.search(l) for l in lines[i:i + n]):
+                    if advanced and not any(ROLL.search(l) or OPEN.search(l) for l in lines[i:i + n]):
                         it.mods[-1].fixed = True
                     if advanced:
                         self._note_roll(it.mods[-1], lines[i:i + n])

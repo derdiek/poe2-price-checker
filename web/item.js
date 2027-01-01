@@ -5,6 +5,7 @@
 'use strict';
 const NUM = '[+-]?\\d+(?:\\.\\d+)?';
 const ROLL = /(?<=\d)\(-?[\d.]+(?:--?[\d.]+)?\)/g;
+const OPEN = /\((?:\.\.\.|…)\)/;                          // zufällig aus vielen gewählter Modifier
 const TAG = / \((rune|added rune|enchant|implicit|desecrated|crafted|fractured|mutated|scourge)\)$/;
 const HEADER = /^\{ (?<kind>[^"—(]*?)\s*(?:"(?<name>[^"]*)")?\s*(?:\((?:Tier|Rank): (?<tier>\d+)\))?\s*(?:—.*)?\}$/;
 const EXPLICIT = ['explicit', 'fractured', 'crafted', 'desecrated'];
@@ -142,16 +143,17 @@ class German {
     for (let i = 0; i < lines.length;) {
       let n = Math.min(lines.length - i, 5);
       for (; n > 0; n--) {
-        let tag = '';
+        let tag = '', free = '';
         const chunk = lines.slice(i, i + n).map(line => {
           line = line.replace(/ [—–] Nicht skalierbarer Wert/g, '');
+          if (OPEN.test(line)) { free = '(...)'; line = line.replace(OPEN, ''); }
           for (let m; (m = DE_TAG.exec(line)); line = line.slice(0, m.index)) tag = TAGS[m[1]] || m[1];
           return line.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '').replace(/(?<=\d),(?=\d)/g, '.');
         }).join('\n');
         const en = this.stat(chunk);
         if (en) {
           shown[en.replace(RANGE, '')] = chunk.replace(RANGE, '');
-          out.push(...en.split('\n').map(l => l + (tag ? ` (${tag})` : '')));
+          out.push(...en.split('\n').map(l => l + free + (tag ? ` (${tag})` : '')));
           break;
         }
       }
@@ -293,13 +295,13 @@ class Parser {
         const part = lines.slice(i, i + n);
         let k = kind;
         const text = part.map(line => {
-          line = line.replace(/ — Unscalable Value/g, '');
+          line = line.replace(/ — Unscalable Value/g, '').replace(OPEN, '');
           for (let m; (m = TAG.exec(line)); line = line.slice(0, m.index)) k = {'added rune': 'rune', mutated: 'explicit', scourge: 'explicit'}[m[1]] || m[1];
           return line.replace(ROLL, '').replace(/(?<=\d),(?=\d{3})/g, '');
         }).join('\n');
         if (this.add(it, text, k, tier)) {
           const last = it.mods[it.mods.length - 1];
-          if (advanced && !part.some(l => l.search(ROLL) >= 0)) last.fixed = true;
+          if (advanced && !part.some(l => l.search(ROLL) >= 0 || OPEN.test(l))) last.fixed = true;
           if (advanced) this.roll(last, part.join(' '));
           break;
         }

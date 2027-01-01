@@ -25,6 +25,7 @@ def listing_mods(raw, stats):
             text, stat = plain(text), stat.removeprefix("stat.")
             hits, inverted = stats.match(text)
             nums = next((h[3] for h in hits if h[1].split(".", 1)[1] == stat.partition(".")[2]), None)
+            stat = next((h[1] for h in hits if h[1].split("|")[0] == stat), stat)        # Auswahlwerte: ...|15 steht nur in der Liste
             value = sum(nums) / len(nums) if nums else None
             out.append({"id": _norm(stat), "text": text, "value": -value if inverted and value is not None else value})
     return out

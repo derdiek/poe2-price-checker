@@ -25,6 +25,7 @@ KINDS = (("brüchig", "Fractured "), ("entweiht", "Desecrated "), ("angefertigt"
 TAGS = {"Rune": "rune", "Verstärkung": "enchant", "Verzauberung": "enchant", "implizit": "implicit", "Implizit": "implicit",
         "brüchig": "fractured", "angefertigt": "crafted", "entweiht": "desecrated"}
 HEADER = re.compile(r'^\{ ?(?P<kind>[^"(—–]*?)\s*(?:"(?P<name>[^"]*)")?\s*(?:\((?:Level|Rang|Stufe): (?P<tier>\d+)\))?\s*(?:[—–].*)?\}$')
+OPEN = re.compile(r"\((?:\.\.\.|…)\)")                    # zufällig aus vielen gewählter Modifier
 TAG = re.compile(r" \((rune|added rune|enchant|implicit|desecrated|crafted|fractured|mutated|scourge|" + "|".join(TAGS) + r")\)$")
 EXCEPTIONAL = re.compile(r"^Außergewöhnliche[rsnm]? ")
 FLIP = (("increased", "reduced"), ("more", "less"), ("faster", "slower"))
@@ -89,16 +90,18 @@ class German:
         out, i = [], 0
         while i < len(lines):
             for n in range(min(len(lines) - i, 5), 0, -1):
-                tag, chunk = "", []
+                tag, chunk, free = "", [], ""
                 for line in lines[i:i + n]:
                     line = re.sub(r" [—–] Nicht skalierbarer Wert", "", line)
+                    if OPEN.search(line):
+                        free, line = "(...)", OPEN.sub("", line)
                     while m := TAG.search(line):
                         tag, line = TAGS.get(m[1], m[1]), line[:m.start()]
                     line = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", line)
                     chunk.append(re.sub(r"(?<=\d),(?=\d)", ".", line))
                 if en := self.stat("\n".join(chunk)):
                     shown[re.sub(r"(?<=\d)\([^()]*\d[^()]*\)", "", en)] = re.sub(r"(?<=\d)\([^()]*\d[^()]*\)", "", "\n".join(chunk))
-                    out += [l + (f" ({tag})" if tag else "") for l in en.split("\n")]
+                    out += [l + free + (f" ({tag})" if tag else "") for l in en.split("\n")]
                     i += n
                     break
             else:
