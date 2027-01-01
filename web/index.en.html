@@ -20,22 +20,24 @@
 <header class="band"><div class="in">
 <h1>PoE2 Price Checker Online</h1>
 <p>Copy an item in the game with Ctrl+C, paste it here, open the search on the official trade site.</p>
-<nav><a href="../">Windows program that shows prices</a><a href="../../../price-checker/web/" lang="de" hreflang="de">Deutsch</a></nav>
 </div></header>
+<nav class="band"><div class="in"><a href="../">Windows program that shows prices</a><a href="../../../price-checker/web/" lang="de" hreflang="de">Deutsch</a></div></nav>
 
 <main class="band"><div class="in">
+<div class="card">
 <label for="text">Copied item</label>
 <textarea id="text" spellcheck="false" autocomplete="off" placeholder="Click here and press Ctrl+V" autofocus></textarea>
-<button type="button" id="clear">Clear</button>
 <div class="opts">
 <label>League<select id="league"></select></label>
 <label>Lower the values by<select id="discount"><option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select></label>
 <label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label>
+<button type="button" id="clear">Clear</button>
 </div>
 <div id="msg" class="msg" role="status" hidden></div>
 <noscript><p class="msg">This page needs JavaScript.</p></noscript>
+</div>
 
-<section id="result" hidden>
+<section id="result" class="card" hidden>
 <h2 id="name"></h2><p id="info"></p>
 <p id="baseBox"><label><input type="checkbox" id="base"> Only the base <span id="baseName"></span></label></p>
 <table id="mods"><thead><tr><th>Modifier</th><th class="n">Min</th><th class="n">Max</th><th class="must">Required</th></tr></thead><tbody id="rows"></tbody></table>
@@ -46,7 +48,8 @@
 </section>
 </div></main>
 
-<section class="band zone"><div class="in">
+<section class="band zone"><div class="in two">
+<div>
 <h2>How to price check an item online</h2>
 <ol>
 <li><b>Copy:</b> point at the item in Path of Exile 2 and press Ctrl+C.</li>
@@ -61,6 +64,8 @@
 <li><b>Copy more detail:</b> with Ctrl+Alt+C the game also includes tiers and possible values.</li>
 <li>You only see prices on the trade site. They are what sellers ask, the price actually paid can be lower.</li>
 </ul>
+</div>
+<div>
 <h2>Common questions</h2>
 <h3>Do I have to install anything or log in?</h3>
 <p>Not here. The trade site may ask for a login for very large searches. Untick a few modifiers in that case.</p>
@@ -72,6 +77,7 @@
 <p>It shows prices right in the game, also in the Currency Exchange and for Remnant rewards. Get the <a href="../">price checker for Windows</a>.</p>
 <h2>What happens to the item?</h2>
 <p>The text stays in your browser and is not sent to derdiek.de. Only when you open the search link does pathofexile.com receive the values searched for. Your browser remembers the league, the percentage and the listing type for your next visit.</p>
+</div>
 </div></section>
 
 <footer class="band"><div class="in">
