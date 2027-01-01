@@ -11,6 +11,7 @@ const T = EN ? {
   big: 'This search is probably too large for visitors who are not logged in on the trade site. Untick some modifiers or log in there.',
   cut: 'The item has more values than the trade site allows without a login. The most important ones are ticked.',
   unknown: 'Not recognized, so not part of the search: ', unid: 'This item is unidentified, so its modifiers are unknown.', copied: 'Copied', copy: 'Copy link',
+  noMods: 'The possible modifiers of this unique are not known. You can search by name only.', all3: 'Modifiers',
   unique: 'Unique', level: 'Gem level', clean: 'not corrupted', noName: 'No item with this name.',
   pre: 'Prefixes', suf: 'Suffixes', des: 'desecrated', any: 'any', all1: 'All', pick: 'Choose …', anyTier: 'any tier', from: 'from item level', avg: 'average', nothing: 'No modifier matches your search.', twice: 'adds up with another chosen modifier',
   limit: 'An item has at most {p} prefixes and {s} suffixes. That is why at most {a} of your {n} modifiers can be required.',
@@ -24,6 +25,7 @@ const T = EN ? {
   big: 'Diese Suche ist wahrscheinlich zu groß, wenn du auf der Trade-Seite nicht angemeldet bist. Nimm ein paar Haken weg oder melde dich dort an.',
   cut: 'Das Item hat mehr Werte, als die Trade-Seite ohne Anmeldung erlaubt. Angehakt sind die wichtigsten.',
   unknown: 'Nicht erkannt und deshalb nicht in der Suche: ', unid: 'Das Item ist nicht identifiziert, seine Modifier sind deshalb unbekannt.', copied: 'Kopiert', copy: 'Link kopieren',
+  noMods: 'Welche Modifier dieses Unique haben kann, ist nicht bekannt. Hier geht nur die Suche nach dem Namen.', all3: 'Modifier',
   unique: 'Unique', level: 'Gemmenstufe', clean: 'nicht verderbt', noName: 'Kein Item mit diesem Namen.',
   pre: 'Präfixe', suf: 'Suffixe', des: 'entweiht', any: 'egal', all1: 'Alle', pick: 'Auswählen …', anyTier: 'Stufe egal', from: 'ab Gegenstandsstufe', avg: 'Durchschnitt', nothing: 'Kein Modifier passt zu deiner Eingabe.', twice: 'wird mit einem anderen gewählten Modifier zusammengezählt',
   limit: 'Ein Item hat höchstens {p} Präfixe und {s} Suffixe. Deshalb können höchstens {a} deiner {n} Modifier verlangt werden.',
@@ -64,11 +66,11 @@ async function read() {
   const text = $('text').value, mine = ++run, copied = /\n/.test(text.trim());
   $('text').className = copied ? 'copied' : '';
   if (!copied) {
-    if (named && !text.trim()) { named = null; if (!kind) item = null; else if (building) showVariant(); }
+    if (named && !text.trim()) { drop(); if (kind && building) showVariant(); }
     build();
     return findNames();
   }
-  named = null; closeNames();
+  drop(); closeNames();
   let found;
   try {
     const parser = await ready;
@@ -104,7 +106,7 @@ async function build() {
   view();
   message();
   if (back) return;
-  if (kind) showVariant(); else if (named) showNamed(); else showClass();
+  if (named && named.length < 6) showNamed(); else if (kind) showVariant(); else showClass();
 }
 
 /* Vorauswahl neu setzen: nach dem Einfügen und wenn Abschlag oder Basis geändert wird */
@@ -193,7 +195,7 @@ function update() {
     $('need').value = need;
     $('of').textContent = fill(T.of, {n});
   }
-  $('one').hidden = item.simple || n > 1 || on.length > 1 || !rows.length;
+  $('one').hidden = item.simple && !rows.length || n > 1 || on.length > 1 || !rows.length;
   $('one').textContent = on.length ? T.only : T.none;
   const build = (k, list = on) => A.trim(A.buildQuery(item, list, k, {status: $('status').value, baseOnly: $('base').checked && !$('baseBox').hidden})), q = build(need);
   $('go').href = A.link($('league').value, q);
@@ -218,6 +220,8 @@ function update() {
 /* ---------- Item zusammenstellen: Itemart wählen, dann stehen nur Modifier da, die darauf möglich sind ---------- */
 const number = v => Math.abs(v).toLocaleString(EN ? 'en' : 'de', {maximumFractionDigits: 2});
 const span = ([a, b]) => a === b ? number(a) : Math.abs(a) < Math.abs(b) ? `${number(a)}–${number(b)}` : `${number(b)}–${number(a)}`;
+const signed = v => (v < 0 ? '−' : '') + number(v);
+const reach = (a, b) => a === b ? signed(a) : a < 0 ? `${signed(a)} ${EN ? 'to' : 'bis'} ${signed(b)}` : `${number(a)}–${number(b)}`;
 const sign = m => JSON.stringify([m[0], m[1], m[2].map(s => s[2])]);
 const title = m => m[2].map(s => !EN && s[1] || s[0]).join('\n');
 
@@ -256,7 +260,8 @@ function fields(p) {
   if (!p.box) return;
   p.box.replaceChildren(...p.rows.map(r => {
     const name = !EN && r.m.shown || r.m.text, line = el('div', {className: 'line'});
-    if (p.rows.length > 1) line.append(el('small', {textContent: r.tiers || !r.m.range ? name : `${name} · ${r.m.range}`}));
+    if (p.mod[0] === 3) { if (r.m.range) line.append(el('small', {textContent: `${T.range} ${r.m.range}`})); }
+    else if (p.rows.length > 1) line.append(el('small', {textContent: r.tiers || !r.m.range ? name : `${name} · ${r.m.range}`}));
     if (!rows.includes(r)) { line.append(el('small', {textContent: T.twice})); return line; }
     if (r.tiers) line.append(tierBox(r, name));
     const c = el('input', {type: 'checkbox', checked: r.must, onchange: e => {
@@ -275,11 +280,11 @@ function choose(i) {
   p.rows = mod[2].map(([text, de, ids, lower], k) => {
     const values = mod[3].map(t => t[k + 1]), flat = values.flat(), none = flat[0] === null;
     const m = {text, shown: de, kind: 'explicit', value: none ? null : flat[0], ids, lower, key: false, prop: '', tier: null, minor: false,
-      note: mod[1] ? T.des : '', range: none ? '' : span([Math.min(...flat.map(Math.abs)), Math.max(...flat.map(Math.abs))])};
+      note: mod[1] ? T.des : '', range: none ? '' : reach(Math.min(...flat), Math.max(...flat))};
     return {m, on: true, min: null, max: null, must: false, pick: p};
   });
   const first = p.rows.find(r => r.m.value !== null);
-  if (first) first.tiers = true;
+  if (first && mod[0] !== 3) first.tiers = true;
   return p;
 }
 /* Zeilen neu zusammenstellen. Gleiche Werte aus zwei Modifiern zählt die Trade-Seite zusammen, deshalb stehen sie nur einmal da. */
@@ -294,14 +299,17 @@ function collect() {
     rows.push(r);
   }
   need = was ? full() : Math.min(Math.max(need, 1), full());
-  item.corrupted = [...picks.values()].some(p => p.mod[0] === 2);       // sonst schließt die Suche verderbte Items aus
+  item.corrupted = !!item.dirty || [...picks.values()].some(p => p.mod[0] === 2);       // sonst schließt die Suche verderbte Items aus
+  if (item.clean) item.clean.checked = !item.corrupted;
   for (const p of picks.values()) fields(p);
   update();
 }
 /* ---------- Namenssuche: Vorschläge mit Farbe der Seltenheit und Art des Items ---------- */
 let names = null, named = null, hits = [], at = -1;
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'");
-function forget() { run++; named = null; $('text').value = $('text').className = ''; closeNames(); }
+/* Modifier eines Uniques, einer Gemme oder Währung gelten nur dort */
+function drop() { if (named && named.length < 6) { kind = item = null; picks.clear(); } named = null; }
+function forget() { run++; drop(); $('text').value = $('text').className = ''; closeNames(); }
 function closeNames() {
   $('hits').hidden = true; at = -1;
   $('text').setAttribute('aria-expanded', 'false'); $('text').removeAttribute('aria-activedescendant');
@@ -348,20 +356,22 @@ function takeName(n) {
 /* Uniques, Gemmen, Währung: gesucht wird nur nach dem Namen */
 function showNamed() {
   const [color, sort] = names.sorts[named[2]], gem = color === 'gem' && sort !== 'Uncut Gem', unique = color === 'unique';
-  kind = null; rows = []; need = 0;
-  item = {built: true, simple: true, rarity: unique ? 'Unique' : 'Normal', category: '', base: unique ? named[3] : named[0], name: unique ? named[0] : '', limit: 3,
+  const own = unique && lists.uniques[named[0]];
+  kind = own ? ['', '', '', [], own] : null; rows = []; need = 0;
+  item = {built: true, simple: true, rarity: unique ? 'Unique' : 'Normal', category: '', base: unique ? named[3] : named[0], name: unique ? named[0] : '', limit: own ? 99 : 3,
     mods: [], props: [], unknown: [], corrupted: !(gem || unique)};
-  message();
+  message(...(unique && !own ? [T.noMods] : []));
   $('name').textContent = $('info').textContent = ''; $('baseBox').hidden = $('variantBox').hidden = true;
-  const box = $('props'), tick = el('input', {type: 'checkbox', checked: true, onchange: e => { item.corrupted = !e.target.checked; update(); }});
+  const box = $('props'), tick = el('input', {type: 'checkbox', checked: true, onchange: e => { item.dirty = !e.target.checked; if (kind) collect(); else { item.corrupted = item.dirty; update(); } }});
+  item.clean = tick;
   box.replaceChildren(el('div', {className: 'line'}, el('label', {}, tick, T.clean)));
   if (gem) box.prepend(el('div', {className: 'line'}, el('label', {}, T.level, el('input', {type: 'number', min: 1, max: 40, placeholder: T.min, oninput: e => {
     item.gemLevel = e.target.valueAsNumber || 0; update();
   }}))));
   box.hidden = false;
-  $('picker').classList.add('plain');
+  $('picker').classList.toggle('plain', !own);
   $('picker').hidden = !(gem || unique); $('result').hidden = false;
-  update();
+  if (own) { need = Infinity; listMods(); collect(); } else update();
 }
 $('text').addEventListener('blur', closeNames);
 $('text').addEventListener('keydown', e => {
@@ -417,8 +427,12 @@ function showVariant() {
 function listMods() {
   const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
   for (const side of [0, 1, 2]) {
-    const found = kind[4].map(i => lists.mods[i]).filter(m => m[0] === side && (picks.has(sign(m)) || words.every(w => m[2].some(s => (s[0] + ' ' + s[1]).toLowerCase().includes(w)))));
+    const found = kind[4].map(i => lists.mods[i]).filter(m => (m[0] === side || m[0] === 3 && !side) && (picks.has(sign(m)) || words.every(w => m[2].some(s => (s[0] + ' ' + s[1]).toLowerCase().includes(w)))));
     if (!EN) found.sort((a, b) => a[1] - b[1] || title(a).replace(/^[+#% ]+/, '').localeCompare(title(b).replace(/^[+#% ]+/, ''), 'de'));
+    const whole = side < 2 && kind[4].some(i => lists.mods[i][0] === 3), box0 = $('side' + side).parentNode;      // Uniques: eine Liste statt Präfixe und Suffixe
+    if (!side) { box0.firstChild.dataset.t = box0.firstChild.dataset.t || box0.firstChild.textContent; box0.firstChild.textContent = whole ? T.all3 : box0.firstChild.dataset.t; }
+    if (side < 2) box0.classList.toggle('whole', whole);
+    if (side === 1) box0.hidden = whole;
     if (side === 2) { $('corrupt').hidden = !kind[4].some(i => lists.mods[i][0] === 2); if (found.length && words.length || found.some(m => picks.has(sign(m)))) $('corrupt').open = true; }
     found.sort((a, b) => picks.has(sign(b)) - picks.has(sign(a)));      // Angehaktes steht beim Suchen und Wechseln oben
     $('side' + side).replaceChildren(...found.map(m => {

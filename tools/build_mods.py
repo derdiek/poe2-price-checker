@@ -1,5 +1,6 @@
 """Auswahlliste für „Item zusammenstellen“: welche Modifier auf welcher Itemart möglich sind.
 python tools/build_mods.py <Ordner mit mods.json, mods_by_base.json, base_items.json von https://repoe-fork.github.io/poe2/ (.min.json)>
+    <Ordner mit den .lua-Dateien aus src/Data/Uniques von PathOfBuildingCommunity/PathOfBuilding-PoE2>
 Nach größeren Patches neu laden und ausführen, danach tools/build_web.py."""
 import collections, json, re, sys
 from pathlib import Path
@@ -30,7 +31,7 @@ def stat(text, cat, kind):
     ends = []
     for side in (1, 2):
         it = Item(); it.category = cat
-        if not P._add(it, NUM.sub(lambda m: m[side], text), kind, None): return None
+        if not P._add(it, NUM.sub(lambda m: m[side], text).replace("+-", "-"), kind, None): return None
         ends.append(it.mods[0])
     a, b = ends
     tpl = lambda s: re.sub(r"(?<![\w.#])([+]?)\d+(?:\.\d+)?", r"\1#", s)
@@ -38,7 +39,7 @@ def stat(text, cat, kind):
     trade = next(e["text"] for e in ENTRIES[a.ids[0]])
     trade = re.sub(r" \((Local|Global|Charm|Gold Piles|Jewel|Flask|Jewellery|Armour|Weapons|Tablets)\)$", "", trade)
     mine = german.get(norm(trade), {}); inv = norm(trade) != norm(text) and a.value is not None and a.value < 0
-    de = mine.get((inv, False)) or mine.get((inv, True)) or (mine.get((False, False)) if not inv else None) or ""
+    de = mine.get((inv, False)) or mine.get((inv, True)) or (mine.get((False, False)) if not inv or text.startswith("-") else None) or ""
     v = (None, None) if a.value is None else tuple(sorted((a.value, b.value)))
     return tpl(NUM.sub("#", text)), de, a.ids, *v, a.lower_better
 ENTRIES = collections.defaultdict(list)
@@ -113,7 +114,54 @@ for cls, name in CLASSES:
     if cls != "Waystones": place.update({n: (len(classes), i) for i, names in enumerate(who) for n in names})
     limit = 2 if cls in ("Jewels", "Tablet") else 1 if "Flasks" in cls or cls == "Charms" else 3
     classes.append([cls, name, cat, limit, variants])
-out = {"classes": classes, "mods": table}
+# Uniques: Modifier aus Path of Building, Sonderfälle mit wechselnden Modifiern aus den Spieldaten. Seite 3 = weder Präfix noch Suffix
+def add(row):
+    key = json.dumps(row)
+    if key not in index: index[key] = len(table); table.append(row)
+    return index[key]
+def unique_mods(lines, cat):
+    found, i = {}, 0
+    while i < len(lines):
+        for n in (1, 2, 3, 4):
+            s = stat("\n".join(lines[i:i + n]), cat, "explicit") if i + n <= len(lines) else None
+            if s: break
+        if not s: lost_unique[lines[i]] += 1; i += 1; continue
+        i += n; e = found.setdefault(tuple(s[2]), [s[0], s[1], s[2], s[5], []])
+        if s[3] is not None: e[4] += s[3:5]
+    return [add([3, 0, [e[:4]], [[0, [min(e[4]), max(e[4])] if e[4] else [None, None]]]]) for e in found.values()]
+HEAD = re.compile(r"(League|Requires|Version|Variant|Source|Limited to|Radius|LevelReq|Sockets|Selected [\w ]+|Has Alt [\w ]+|Base Type Id|Crafted|Allow [\w ]+|Grants Skill|Evasion|Armour|Energy Shield|Quality|Item Level)\b:?")
+lost_unique, uniques = collections.Counter(), {}
+corrupt_of = {c[0]: sorted({i for v in c[4] for i in v[4] if table[i][0] == 2}) for c in classes}
+base_of = collections.defaultdict(list)
+for g in seed("items")["result"]:
+    for e in g["entries"]:
+        if e.get("name"): base_of[e["name"]].append(e["type"])
+def put(name, rows):
+    cls = DE["classes"].get(base_of[name][0]); uniques[name] = list(dict.fromkeys(rows)) + corrupt_of.get(cls, [])
+for f in sorted(Path(sys.argv[2]).glob("*.lua")):
+    for block in re.findall(r"\[\[(.*?)\]\]", f.read_text("utf8"), re.S):
+        L = [x.strip() for x in block.strip().splitlines() if x.strip()]; name = L[0]
+        cls = name in base_of and DE["classes"].get(base_of[name][0])
+        if not cls: continue
+        versions = [x[9:] for x in L if x.startswith("Version: ")]; now = str(versions.index("Current") + 1) if "Current" in versions else None
+        at = next((i for i, x in enumerate(L) if x.startswith("Implicits: ")), None)
+        body = L[at + 1 + int(L[at].split()[1]):] if at is not None else [x for x in L[2:] if not HEAD.match(x)]; rest = []
+        for x in body:
+            v = re.search(r"\{version:([\d,]+)\}", x)
+            if v and now and now not in v[1].split(","): continue
+            x = re.sub(r"\{[^}]*\}", "", x)
+            if x not in rest: rest.append(x)
+        put(name, unique_mods(rest, CATEGORY[cls]))
+random = lambda test: [v["text"] for k, v in MODS.items() if v.get("text") and test(k, v)]
+clean = lambda ts: [x for t in ts for x in [re.sub(r"\[(?:[^\]|]*\|)?([^\]]*)\]", r"\1", t)]]
+def loose(texts, cat):                                # jeder Text für sich, sonst Zeile für Zeile
+    return list(dict.fromkeys(i for t in clean(texts) for i in (unique_mods([t], cat) if stat(t, cat, "explicit") else unique_mods(t.split("\n"), cat))))
+for name, start in (("Grip of Kulemak", ("PassageUnique", "TokenOfPassage")), ("Loreweave", ("UniqueLoreweave",)), ("Against the Darkness", ("UniqueJewelRadius",))):
+    if name in base_of and name not in uniques: put(name, loose(random(lambda k, v: k.startswith(start)), CATEGORY[DE["classes"][base_of[name][0]]]))
+heart = {(s, "explicit", k) for k, v in MODS.items() for s, tag in enumerate(("heart_unique_jewel_prefix", "heart_unique_jewel_suffix")) if any(w["tag"] == tag and w["weight"] for w in v["spawn_weights"])}
+put("Heart of the Well", pool(set(), heart, "jewel"))
+print(len(uniques), "Uniques, ohne Liste:", sorted(set(base_of) - set(uniques)), "| Zeilen ohne Suchwert:", len(lost_unique), list(lost_unique)[:40])
+out = {"classes": classes, "mods": table, "uniques": uniques}
 (R / "tools/mods.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), "utf8")
 print(len(classes), "Itemarten,", len(table), "Modifier,", (R / "tools/mods.json").stat().st_size // 1024, "KB; ohne Suchwert:", len(lost))
 [print("  ", n, t[:150]) for t, n in lost.most_common(40)]

@@ -15,3 +15,13 @@ for x in json.loads((R / "tests/corpus.json").read_text("utf8")):
             h = m["hash"].split(".", 1)[1].split(".", 1)[1]; n += 1
             if not any(d.split(".", 1)[1].split("|")[0] == h for d in ids): bad.append((cls, w[0], g, m["description"][:80], [y.get("name") for y in m["mods"]]))
 print(n, "Modifier echter Angebote, nicht in der Auswahl:", len(bad)); [print("  ", *b) for b in bad[:60]]
+
+bad = []; n = 0
+for x in json.loads((R / "tests/corpus.json").read_text("utf8")):
+    it = x["item"]
+    if it.get("rarity") != "Unique" or it.get("name") not in D["uniques"]: continue
+    ids = {d.split(".", 1)[1].split("|")[0] for k in D["uniques"][it["name"]] for s in M[k][2] for d in s[2]}
+    for m in it.get("explicitMods", []):
+        n += 1
+        if m["hash"].split(".", 1)[1].split(".", 1)[1].split("|")[0] not in ids: bad.append((it["name"], m["description"][:90]))
+print(n, "Modifier echter Uniques, nicht in der Auswahl:", len(bad)); [print("  ", *b) for b in bad]

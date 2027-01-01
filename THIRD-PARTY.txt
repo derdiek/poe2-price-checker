@@ -27,3 +27,7 @@ The browser version (web/) also uses a list of item modifiers derived from RePoE
 (https://github.com/repoe-fork/poe2), which is published under the same MIT License terms.
 The copyright line in that project's LICENSE.txt is an unfilled template:
 "Copyright <YEAR> <COPYRIGHT HOLDER>".
+
+The modifiers of unique items in the browser version come from Path of Building (PoE2)
+(https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), published under the same MIT License terms:
+Copyright (c) 2016 David Gowor
