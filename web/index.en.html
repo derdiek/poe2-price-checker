@@ -23,19 +23,17 @@
 <header class="band"><div class="in">
 <img class="logo" src="../../../price-checker/icon.svg" width="72" height="72" alt="">
 <h1>LootScale: PoE2 Price Checker Online</h1>
-<p>Copy an item in the game with Ctrl+C, paste it here, open the search on the official trade site.</p>
+<p>Type a name, or copy an item in the game with Ctrl+C and paste it here, then open the search on the official trade site.</p>
 </div></header>
-<nav class="band"><div class="in"><a href="../">Windows program that shows prices</a><a href="../../../price-checker/web/" lang="de" hreflang="de">Deutsch</a></div></nav>
+<nav class="band"><div class="in"><a href="../">Windows program that shows prices</a><a href="../../../price-checker/web/" lang="de" hreflang="de">Deutsch</a><div class="set"><label>League<select id="league"></select></label><label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label></div></div></nav>
 
 <main class="band"><div class="in">
 <div class="card">
-<div id="paste"><label for="text">Copied item (or leave empty and start from scratch)</label>
-<textarea id="text" spellcheck="false" autocomplete="off" placeholder="Click here and press Ctrl+V" autofocus></textarea></div>
+<div id="paste" class="byname"><label for="text">Name or copied item</label>
+<textarea id="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" spellcheck="false" autocomplete="off" placeholder="Type a name, for example Heart of the Well, or paste an item with Ctrl+V" autofocus></textarea><ul id="hits" role="listbox" aria-label="Item name" hidden></ul></div>
 <div class="opts">
-<div id="choose" hidden><label>Item type<select id="kind"></select></label><label id="variantBox" hidden>Variant<select id="variant"></select></label></div>
-<label>League<select id="league"></select></label>
+<div id="choose" hidden><label>or item type<select id="kind"></select></label><label id="variantBox" hidden>Variant<select id="variant"></select></label></div>
 <label id="discountBox">Lower the values by<select id="discount"><option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select></label>
-<label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label>
 <button type="button" id="clear">Clear</button>
 </div>
 <div id="msg" class="msg" role="status" hidden></div>
@@ -72,7 +70,7 @@
 <li><b>Search:</b> “Search on the trade site” opens the finished search. There you see what others ask for similar items.</li>
 </ol>
 <h2>Search for an item you don’t have yet</h2>
-<p>Leave the field at the top empty and choose the item type below it. You then only see modifiers that can appear on this item, with their tiers. Tick what you want and open the finished search.</p>
+<p>Type the name at the top, for example of a unique, and click the matching suggestion. Or leave the field empty and choose the item type below it. You then only see modifiers that can appear on this item, with their tiers. Tick what you want and open the finished search.</p>
 <h2>Tips</h2>
 <ul>
 <li><b>No results?</b> Click “Looser”. Each listing may then lack one value or have it lower, except required ones. Or lower the values further.</li>

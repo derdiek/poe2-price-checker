@@ -11,6 +11,7 @@ const T = EN ? {
   big: 'This search is probably too large for visitors who are not logged in on the trade site. Untick some modifiers or log in there.',
   cut: 'The item has more values than the trade site allows without a login. The most important ones are ticked.',
   unknown: 'Not recognized, so not part of the search: ', unid: 'This item is unidentified, so its modifiers are unknown.', copied: 'Copied', copy: 'Copy link',
+  unique: 'Unique', level: 'Gem level', clean: 'not corrupted', noName: 'No item with this name.',
   pre: 'Prefixes', suf: 'Suffixes', des: 'desecrated', any: 'any', all1: 'All', pick: 'Choose …', anyTier: 'any tier', from: 'from item level', avg: 'average', nothing: 'No modifier matches your search.', twice: 'adds up with another chosen modifier',
   limit: 'An item has at most {p} prefixes and {s} suffixes. That is why at most {a} of your {n} modifiers can be required.',
   over: 'An item has at most {p} prefixes and {s} suffixes. With this many required modifiers there will be no results.', gone: 'Not possible on this item, so removed: ',
@@ -23,6 +24,7 @@ const T = EN ? {
   big: 'Diese Suche ist wahrscheinlich zu groß, wenn du auf der Trade-Seite nicht angemeldet bist. Nimm ein paar Haken weg oder melde dich dort an.',
   cut: 'Das Item hat mehr Werte, als die Trade-Seite ohne Anmeldung erlaubt. Angehakt sind die wichtigsten.',
   unknown: 'Nicht erkannt und deshalb nicht in der Suche: ', unid: 'Das Item ist nicht identifiziert, seine Modifier sind deshalb unbekannt.', copied: 'Kopiert', copy: 'Link kopieren',
+  unique: 'Unique', level: 'Gemmenstufe', clean: 'nicht verderbt', noName: 'Kein Item mit diesem Namen.',
   pre: 'Präfixe', suf: 'Suffixe', des: 'entweiht', any: 'egal', all1: 'Alle', pick: 'Auswählen …', anyTier: 'Stufe egal', from: 'ab Gegenstandsstufe', avg: 'Durchschnitt', nothing: 'Kein Modifier passt zu deiner Eingabe.', twice: 'wird mit einem anderen gewählten Modifier zusammengezählt',
   limit: 'Ein Item hat höchstens {p} Präfixe und {s} Suffixe. Deshalb können höchstens {a} deiner {n} Modifier verlangt werden.',
   over: 'Ein Item hat höchstens {p} Präfixe und {s} Suffixe. Mit so vielen Pflichtwerten gibt es keine Treffer.', gone: 'Auf diesem Item nicht möglich und deshalb entfernt: ',
@@ -57,10 +59,16 @@ function message(...texts) {
   $('msg').replaceChildren(...texts.map(t => el('div', {textContent: t})));
 }
 
-/* Leeres Feld: Item von 0 zusammenstellen. Steht ein lesbares Item drin, gilt dieses. */
+/* Mehrere Zeilen sind ein kopiertes Item, eine Zeile ist ein Name. Leeres Feld: Item von 0 zusammenstellen. */
 async function read() {
-  const text = $('text').value, mine = ++run;
-  if (!text.trim()) return build();
+  const text = $('text').value, mine = ++run, copied = /\n/.test(text.trim());
+  $('text').className = copied ? 'copied' : '';
+  if (!copied) {
+    if (named && !text.trim()) { named = null; if (!kind) item = null; else if (building) showVariant(); }
+    build();
+    return findNames();
+  }
+  named = null; closeNames();
   let found;
   try {
     const parser = await ready;
@@ -96,7 +104,7 @@ async function build() {
   view();
   message();
   if (back) return;
-  if (kind) showVariant(); else showClass();
+  if (kind) showVariant(); else if (named) showNamed(); else showClass();
 }
 
 /* Vorauswahl neu setzen: nach dem Einfügen und wenn Abschlag oder Basis geändert wird */
@@ -185,7 +193,7 @@ function update() {
     $('need').value = need;
     $('of').textContent = fill(T.of, {n});
   }
-  $('one').hidden = n > 1 || on.length > 1 || !rows.length;
+  $('one').hidden = item.simple || n > 1 || on.length > 1 || !rows.length;
   $('one').textContent = on.length ? T.only : T.none;
   const build = (k, list = on) => A.trim(A.buildQuery(item, list, k, {status: $('status').value, baseOnly: $('base').checked && !$('baseBox').hidden})), q = build(need);
   $('go').href = A.link($('league').value, q);
@@ -290,6 +298,84 @@ function collect() {
   for (const p of picks.values()) fields(p);
   update();
 }
+/* ---------- Namenssuche: Vorschläge mit Farbe der Seltenheit und Art des Items ---------- */
+let names = null, named = null, hits = [], at = -1;
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'");
+function forget() { run++; named = null; $('text').value = $('text').className = ''; closeNames(); }
+function closeNames() {
+  $('hits').hidden = true; at = -1;
+  $('text').setAttribute('aria-expanded', 'false'); $('text').removeAttribute('aria-activedescendant');
+}
+async function findNames() {
+  if (!names) {
+    try {
+      const d = await (findNames.load = findNames.load || get('names.json'));
+      names = names || {sorts: d.sorts, all: d.names.map(n => ({n, keys: [plain(n[0]), plain(n[1])], rune: /^Rune(forged|mastered) /.test(n[3] || n[0])}))};
+    } catch { findNames.load = null; message(T.load); return; }
+  }
+  const text = plain($('text').value.trim());
+  if (text.length < 2 || text.includes('\n') || document.activeElement !== $('text')) return closeNames();
+  const words = text.split(/\s+/);
+  const rank = x => Math.min(...x.keys.map((k, i) => !words.every(w => k.includes(w)) ? 99
+    : (k === text ? 0 : k.startsWith(text) ? 2 : words.every(w => (' ' + k).includes(' ' + w)) ? 4 : 6) + (i === (EN ? 0 : 1) ? 0 : 1)));
+  hits = names.all.map(x => [rank(x), x]).filter(h => h[0] < 99)
+    .sort((a, b) => a[0] - b[0] || a[1].rune - b[1].rune || (names.sorts[b[1].n[2]][0] === 'unique') - (names.sorts[a[1].n[2]][0] === 'unique') || a[1].keys[0].length - b[1].keys[0].length)
+    .slice(0, 40).map(h => h[1].n);
+  at = -1;
+  $('hits').replaceChildren(...(hits.length ? hits : [null]).map((n, i) => {
+    if (!n) return el('li', {className: 'none', textContent: T.noName});
+    const [color, en, de] = names.sorts[n[2]], li = el('li', {id: 'hit' + i, className: color}), other = EN ? '' : n[0] !== n[1] ? n[0] : '';
+    li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+    const left = el('span', {}, el('b', {textContent: EN ? n[0] : n[1]}));
+    if (other) left.append(el('small', {textContent: other}));
+    li.append(left, el('span', {className: 'sort', textContent: [color === 'unique' && T.unique, EN ? en : de, EN ? n[3] : n[4]].filter(Boolean).join(' · ')}));
+    li.addEventListener('mousedown', e => e.preventDefault());      // Feld behält den Fokus
+    li.addEventListener('click', () => takeName(n));
+    return li;
+  }));
+  $('hits').hidden = false; $('hits').scrollTop = 0;
+  $('text').setAttribute('aria-expanded', 'true');
+}
+function takeName(n) {
+  const color = names.sorts[n[2]][0];
+  closeNames();
+  picks.clear(); $('find').value = ''; named = null;
+  if (n.length > 5) { $('kind').value = n[5]; showClass(); $('variant').value = n[6]; }
+  named = n;
+  $('text').value = EN ? n[0] : n[1]; $('text').className = color;
+  if (n.length > 5) showVariant(); else { $('kind').value = ''; showNamed(); }
+}
+/* Uniques, Gemmen, Währung: gesucht wird nur nach dem Namen */
+function showNamed() {
+  const [color, sort] = names.sorts[named[2]], gem = color === 'gem' && sort !== 'Uncut Gem', unique = color === 'unique';
+  kind = null; rows = []; need = 0;
+  item = {built: true, simple: true, rarity: unique ? 'Unique' : 'Normal', category: '', base: unique ? named[3] : named[0], name: unique ? named[0] : '', limit: 3,
+    mods: [], props: [], unknown: [], corrupted: !(gem || unique)};
+  message();
+  $('name').textContent = $('info').textContent = ''; $('baseBox').hidden = $('variantBox').hidden = true;
+  const box = $('props'), tick = el('input', {type: 'checkbox', checked: true, onchange: e => { item.corrupted = !e.target.checked; update(); }});
+  box.replaceChildren(el('div', {className: 'line'}, el('label', {}, tick, T.clean)));
+  if (gem) box.prepend(el('div', {className: 'line'}, el('label', {}, T.level, el('input', {type: 'number', min: 1, max: 40, placeholder: T.min, oninput: e => {
+    item.gemLevel = e.target.valueAsNumber || 0; update();
+  }}))));
+  box.hidden = false;
+  $('picker').classList.add('plain');
+  $('picker').hidden = !(gem || unique); $('result').hidden = false;
+  update();
+}
+$('text').addEventListener('blur', closeNames);
+$('text').addEventListener('keydown', e => {
+  const open = !$('hits').hidden && hits.length;
+  if (e.key === 'Escape') return closeNames();
+  if (e.key === 'Enter' && open) { e.preventDefault(); return takeName(hits[Math.max(at, 0)]); }
+  if (e.key === 'Enter' && !/\n/.test(e.target.value.trim())) return e.preventDefault();
+  if (!open || e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  at = (at + (e.key === 'ArrowDown' ? 1 : at < 0 ? 0 : -1) + hits.length) % hits.length;
+  [...$('hits').children].forEach((li, i) => li.setAttribute('aria-selected', i === at));
+  $('hit' + at).scrollIntoView({block: 'nearest'});
+  $('text').setAttribute('aria-activedescendant', 'hit' + at);
+});
 function showClass() {
   const c = lists.classes[$('kind').value], box = $('variant');
   kind = null;
@@ -303,9 +389,9 @@ function showVariant() {
   kind = v;
   const prop = (prop, text, on) => ({m: {text, shown: '', kind: 'prop', prop, value: 0, ids: [], note: '', range: '', key: false, lower: false}, on, min: on ? 1 : null, max: null, must: false});
   const weapon = c[2].startsWith('weapon') && !/wand|staff|sceptre|trap/.test(c[2].replace('warstaff', '')), armour = /^armour\.(?!quiver)/.test(c[2]);
-  item = {built: true, rarity: 'Rare', category: c[2], base: v[2], exact: !!v[2], limit: c[3], name: '', mods: [], unknown: [], corrupted: false,
+  item = {built: true, rarity: 'Rare', category: c[2], base: named ? named[0] : v[2], exact: !!named || !!v[2], limit: c[3], name: '', mods: [], unknown: [], corrupted: false,
     props: [...(weapon ? [prop('dps', 'DPS gesamt', false), prop('pdps', 'Physische DPS', false), prop('edps', 'Elementare DPS', false)] : []),
-      ...(armour ? [['ar', 'Rüstung'], ['ev', 'Ausweichen'], ['es', 'Energieschild']].filter(([p]) => !v[3].length || v[3].includes(p)).map(([p, t]) => prop(p, t, v[3].includes(p))) : [])]};
+      ...(armour ? [['ar', 'Rüstung'], ['ev', 'Ausweichen'], ['es', 'Energieschild']].filter(([p]) => !v[3].length || v[3].includes(p)).map(([p, t]) => prop(p, t, !named && v[3].includes(p))) : [])]};
   const same = new Map(v[4].map(i => [sign(lists.mods[i]), i])), gone = [], kept = new Map();
   for (const [key, p] of picks) if (same.has(key)) {
     const q = choose(same.get(key));                // Werte behalten, aber die Stufen dieser Itemart nehmen
@@ -316,6 +402,7 @@ function showVariant() {
   message(...(gone.length ? [T.gone + gone.join('; ')] : []));
   $('name').textContent = $('info').textContent = '';
   $('baseBox').hidden = true;
+  $('picker').classList.remove('plain');
   $('props').hidden = !item.props.length;
   $('props').replaceChildren(...item.props.map(r => {
     const text = say(r.m.text);
@@ -349,8 +436,8 @@ function listMods() {
     }), ...(found.some(m => !words.length || !picks.has(sign(m))) ? [] : [el('p', {textContent: T.nothing})]));
   }
 }
-$('kind').addEventListener('change', showClass);
-$('variant').addEventListener('change', showVariant);
+$('kind').addEventListener('change', () => { forget(); showClass(); });
+$('variant').addEventListener('change', () => { forget(); showVariant(); });
 $('find').addEventListener('input', listMods);
 $('url').addEventListener('focus', e => e.target.select());
 
@@ -361,7 +448,7 @@ $('need').addEventListener('change', e => { need = Number(e.target.value); updat
 for (const id of ['league', 'status']) $(id).addEventListener('change', () => { save(); if (item) update(); });
 $('discount').addEventListener('change', () => { save(); start(); });
 $('base').addEventListener('change', start);
-$('clear').addEventListener('click', () => { $('text').value = $('find').value = $('kind').value = ''; $('base').checked = false; kind = item = null; picks.clear(); read(); $('text').focus(); });
+$('clear').addEventListener('click', () => { $('find').value = $('kind').value = ''; $('base').checked = false; forget(); kind = item = null; picks.clear(); read(); $('text').focus(); });
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('go').href); $('copy').textContent = T.copied; } catch { message(T.fail); }
 });

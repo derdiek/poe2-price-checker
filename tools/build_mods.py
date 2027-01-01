@@ -76,7 +76,7 @@ def pool(tags, mods, cat):
         out.append(index[key])
     return sorted(out, key=lambda i: (table[i][0], table[i][1], table[i][2][0][0].lstrip("+#% ").lower()))
 
-classes = []
+classes, place = [], {}                                  # place: Basis -> (Itemart, Unterart)
 for cls, name in CLASSES:
     groups = collections.defaultdict(lambda: [set(), set(), []])
     for tags, x in BY.get(cls, {}).items():
@@ -93,14 +93,15 @@ for cls, name in CLASSES:
         else: key = frozenset(mods)
         g = groups[key]; g[0] |= set(t); g[1] |= mods; g[2] += names
     if not groups: continue
-    cat = CATEGORY[cls]; variants = []
+    cat = CATEGORY[cls]; variants, who = [], []
     many = len(groups) > 1
     for key, (tags, mods, names) in groups.items():
         p = pool(tags, mods, cat); names = list(dict.fromkeys(names))
-        if key in ARMOUR: variants.append([*ARMOUR[key][:2], "", ARMOUR[key][2], p])
+        if key in ARMOUR: variants.append([*ARMOUR[key][:2], "", ARMOUR[key][2], p]); who.append(names)
         elif many and cls != "Waystones":
-            variants += [[n, de_base.get(n, n), n, [], p] for n in names if n in P.bases]
-        else: variants.append(["", "", "", [], p])
+            fine = [n for n in names if n in P.bases]
+            variants += [[n, de_base.get(n, n), n, [], p] for n in fine]; who += [[n] for n in fine]
+        else: variants.append(["", "", "", [], p]); who.append(names)
     if cls == "Waystones": variants = [["", "", "", [], sorted({i for v in variants for i in v[4]}, key=lambda i: (table[i][0], table[i][2][0][0].lstrip("+#% ").lower()))]]
     if many and cls not in ("Waystones", "Jewels"):
         order = lambda i: (table[i][0], table[i][1], table[i][2][0][0].lstrip("+#% ").lower())
@@ -108,7 +109,8 @@ for cls, name in CLASSES:
         for v in variants:                              # „egal“: alles, was auf irgendeiner Variante geht, je Modifier die längste Stufenliste
             for i in v[4]:
                 k = json.dumps([table[i][0], table[i][1], [[s[0], s[2]] for s in table[i][2]]]); full[k] = max(full.get(k, i), i, key=lambda j: len(table[j][3]))
-        variants.insert(0, ["", "", "", [], sorted(full.values(), key=order)])
+        variants.insert(0, ["", "", "", [], sorted(full.values(), key=order)]); who.insert(0, [])
+    if cls != "Waystones": place.update({n: (len(classes), i) for i, names in enumerate(who) for n in names})
     limit = 2 if cls in ("Jewels", "Tablet") else 1 if "Flasks" in cls or cls == "Charms" else 3
     classes.append([cls, name, cat, limit, variants])
 out = {"classes": classes, "mods": table}
@@ -116,3 +118,41 @@ out = {"classes": classes, "mods": table}
 print(len(classes), "Itemarten,", len(table), "Modifier,", (R / "tools/mods.json").stat().st_size // 1024, "KB; ohne Suchwert:", len(lost))
 [print("  ", n, t[:150]) for t, n in lost.most_common(40)]
 no = {s[1] == "" and s[0] for m in table for s in m[2]} - {False}; print("ohne deutschen Text:", len(no), list(no)[:25])
+
+# Namen für die Namenssuche: [englisch, deutsch, Art, Basis (nur Uniques), Basis deutsch, Itemart, Unterart]
+ONE = dict(zip([c for c, _ in CLASSES], [("Ring", "Ring"), ("Amulet", "Amulett"), ("Belt", "Gürtel"), ("Gloves", "Handschuhe"), ("Boots", "Stiefel"), ("Helmet", "Helm"),
+    ("Body Armour", "Körperrüstung"), ("Tower Shield", "Turmschild"), ("Crest Shield", "Wappenschild"), ("Targe", "Tartsche"), ("Buckler", "Faustschild"), ("Focus", "Fokus"),
+    ("Quiver", "Köcher"), ("Bow", "Bogen"), ("Crossbow", "Armbrust"), ("Quarterstaff", "Kampfstab"), ("Spear", "Speer"), ("One Hand Mace", "Einhandstreitkolben"),
+    ("Two Hand Mace", "Zweihandstreitkolben"), ("One Hand Sword", "Einhandschwert"), ("Two Hand Sword", "Zweihandschwert"), ("One Hand Axe", "Einhandaxt"), ("Two Hand Axe", "Zweihandaxt"),
+    ("Claw", "Klaue"), ("Dagger", "Dolch"), ("Flail", "Flegel"), ("Talisman", "Talisman"), ("Wand", "Zauberstab"), ("Staff", "Stab"), ("Sceptre", "Zepter"), ("Trap", "Falle"),
+    ("Jewel", "Juwel"), ("Tablet", "Tafel"), ("Waystone", "Wegstein"), ("Charm", "Phiole"), ("Life Flask", "Lebensfläschchen"), ("Mana Flask", "Manafläschchen"), ("Relic", "Relikt")]))
+item_class = collections.defaultdict(set)
+for b in BASES.values(): item_class[b["name"]].add(b["item_class"])
+def sort_of(group, name):
+    c = " ".join(item_class[name])
+    if group == "gem":
+        if name.startswith("Uncut "): return "gem", "Uncut Gem", "Ungeschliffene Gemme"
+        return ("gem", "Support Gem", "Unterstützungsgemme") if "Support" in c and "Active" not in c else ("gem", "Skill Gem", "Fertigkeitengemme")
+    if group == "currency":
+        if "Omen" in c: return "currency", "Omen", "Omen"
+        if "VaultKey" in c: return "currency", "Key", "Schlüssel"
+        if "SoulCore" in c: return ("currency", "Rune", "Rune") if re.search(r"\bRune\b", name) else ("currency", "Augment", "Verstärkung")
+        return ("currency", "Essence", "Essenz") if "Essence" in name else ("currency", "Currency", "Währung")
+    return ("currency", "Wombgift", "Wombgift") if group == "wombgift" else ("normal", "Map Item", "Kartengegenstand")
+de_unique = {en: de for de, hits in DE["uniques"].items() for en, _ in hits}
+for en, de in DE.get("also", {}).items(): de_base.setdefault(en, de)
+sorts, names, seen = [], [], set()
+number = {c[0]: i for i, c in enumerate(classes)}
+for g in seed("items")["result"]:
+    current = {e["name"] for e in g["entries"] if e.get("name") and not e.get("disc")}
+    for e in g["entries"]:
+        n, t = e.get("name"), e["type"]
+        if (n, t) in seen or e.get("disc") and n in current: continue
+        seen.add((n, t)); cls = DE["classes"].get(t)
+        if cls in ONE: s = ("unique" if n else "normal", *ONE[cls])
+        else: s = ("unique", "", "") if n else sort_of(g["id"], t)
+        if s not in sorts: sorts.append(s)
+        if n: names.append([n, de_unique.get(n, n), sorts.index(s), t, de_base.get(t, t)])
+        else: names.append([t, de_base.get(t, t), sorts.index(s), "", "", *(place.get(t) or ((number[cls], 0) if cls in number else ()))])
+(R / "tools/names.json").write_text(json.dumps({"sorts": sorts, "names": names}, ensure_ascii=False, separators=(",", ":")), "utf8")
+print(len(names), "Namen,", len(sorts), "Arten,", (R / "tools/names.json").stat().st_size // 1024, "KB;", "Basen ohne Unterart:", len([1 for x in names if len(x) == 7 and x[0] not in place]))

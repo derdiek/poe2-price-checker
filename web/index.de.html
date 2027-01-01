@@ -23,19 +23,17 @@
 <header class="band"><div class="in">
 <img class="logo" src="../icon.svg" width="72" height="72" alt="">
 <h1>LootScale: PoE2 Price Checker online</h1>
-<p>Item im Spiel mit Strg+C kopieren, hier einfügen, Suche auf der offiziellen Trade-Seite öffnen.</p>
+<p>Namen tippen oder Item im Spiel mit Strg+C kopieren und hier einfügen, dann die Suche auf der offiziellen Trade-Seite öffnen.</p>
 </div></header>
-<nav class="band"><div class="in"><a href="../">Windows-Programm mit Preisanzeige</a><a href="../../en/price-checker/web/" lang="en" hreflang="en">English</a></div></nav>
+<nav class="band"><div class="in"><a href="../">Windows-Programm mit Preisanzeige</a><a href="../../en/price-checker/web/" lang="en" hreflang="en">English</a><div class="set"><label>Liga<select id="league"></select></label><label>Angebote<select id="status"><option value="securable">Sofortkauf</option><option value="available">Sofortkauf und Handel</option><option value="any">Alle, auch offline</option></select></label></div></div></nav>
 
 <main class="band"><div class="in">
 <div class="card">
-<div id="paste"><label for="text">Kopiertes Item (oder leer lassen und von 0 anfangen)</label>
-<textarea id="text" spellcheck="false" autocomplete="off" placeholder="Hier klicken und Strg+V drücken" autofocus></textarea></div>
+<div id="paste" class="byname"><label for="text">Name oder kopiertes Item</label>
+<textarea id="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" spellcheck="false" autocomplete="off" placeholder="Namen tippen, zum Beispiel Heart of the Well, oder Item mit Strg+V einfügen" autofocus></textarea><ul id="hits" role="listbox" aria-label="Name des Items" hidden></ul></div>
 <div class="opts">
-<div id="choose" hidden><label>Itemart<select id="kind"></select></label><label id="variantBox" hidden>Unterart<select id="variant"></select></label></div>
-<label>Liga<select id="league"></select></label>
+<div id="choose" hidden><label>oder Itemart<select id="kind"></select></label><label id="variantBox" hidden>Unterart<select id="variant"></select></label></div>
 <label id="discountBox">Abschlag auf die Werte<select id="discount"><option value="0">0 %</option><option value="5">5 %</option><option value="10" selected>10 %</option><option value="15">15 %</option><option value="20">20 %</option><option value="25">25 %</option><option value="30">30 %</option><option value="40">40 %</option><option value="50">50 %</option></select></label>
-<label>Angebote<select id="status"><option value="securable">Sofortkauf</option><option value="available">Sofortkauf und Handel</option><option value="any">Alle, auch offline</option></select></label>
 <button type="button" id="clear">Leeren</button>
 </div>
 <div id="msg" class="msg" role="status" hidden></div>
@@ -72,7 +70,7 @@
 <li><b>Suchen:</b> „Auf der Trade-Seite suchen“ öffnet die fertige Suche. Dort siehst du, was andere für ähnliche Items verlangen.</li>
 </ol>
 <h2>Item suchen, das du noch nicht hast</h2>
-<p>Lass das Feld oben leer und wähl darunter die Itemart. Danach siehst du nur Modifier, die auf diesem Item möglich sind, mit ihren Stufen. Hak an, was du haben willst, und öffne die fertige Suche.</p>
+<p>Tipp oben den Namen ein, zum Beispiel von einem Unique, und klick auf den passenden Vorschlag. Oder lass das Feld leer und wähl darunter die Itemart. Danach siehst du nur Modifier, die auf diesem Item möglich sind, mit ihren Stufen. Hak an, was du haben willst, und öffne die fertige Suche.</p>
 <h2>Tipps</h2>
 <ul>
 <li><b>Keine Treffer?</b> Klick auf „Lockerer“. Dann darf bei jedem Angebot ein Wert fehlen oder niedriger sein, außer den Pflichtwerten. Oder erhöh den Abschlag.</li>

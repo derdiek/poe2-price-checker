@@ -10,6 +10,7 @@ bases = list(dict.fromkeys(e["type"] for g in load("items")["result"] for e in g
 save("data.json", {"leagues": [l["id"] for l in load("leagues")["result"]], "stats": stats, "bases": bases})
 save("de.json", load("de"))
 shutil.copy(R / "tools" / "mods.json", W / "mods.json")          # siehe build_mods.py
+shutil.copy(R / "tools" / "names.json", W / "names.json")
 print(len(stats), "Stats,", len(bases), "Basen,", [(p.name, p.stat().st_size // 1024) for p in W.glob("*.json")])
 if len(sys.argv) > 1:
     out = Path(sys.argv[1])
@@ -18,7 +19,7 @@ if len(sys.argv) > 1:
         stamp = lambda m: f'{m[1]}?v={hashlib.sha256((W / m[2]).read_bytes()).hexdigest()[:8]}"'      # Browser laden Geändertes sofort neu
         html = re.sub(r'((?:href|src)="(?:[./\w-]*/)?(page\.css|page\.js|item\.js))"', stamp, (W / f"index.{lang}.html").read_text("utf8"))
         (to / "index.html").write_text(html, "utf8", newline="\n")
-    for f in ("item.js", "page.js", "page.css", "data.json", "de.json", "mods.json"):
+    for f in ("item.js", "page.js", "page.css", "data.json", "de.json", "mods.json", "names.json"):
         shutil.copy(W / f, out / "web" / f)
     for f in ("favicon.ico", "apple-touch-icon.png", "icon.svg", "icon-small.svg"):      # aus build_icon.py
         shutil.copy(R / "assets" / f, out / f)
