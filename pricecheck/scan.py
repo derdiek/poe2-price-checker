@@ -267,7 +267,7 @@ def read_exchange(ocr, rect, lines, ids, german=None):
         x += left
         near = [s for s in spots if abs(s[1] - x) < 0.3 * pitch and abs(s[2] - y) < 0.1 * pitch]
         spots = [s for s in spots if s not in near] + [(name, x, y)]
-    return spots, pitch, missing(ocr, spots, pitch, [*lines, *close])
+    return spots, pitch, missing(ocr, spots, pitch, lines, close)
 
 
 def _digit(cell, pitch):
@@ -290,11 +290,15 @@ def _digit(cell, pitch):
     return n > 0.145 * len(xs) * len(ys)
 
 
-def missing(ocr, spots, pitch, texts):
-    """Namen der Items ohne Bestand. Das Spiel schreibt die Stückzahl oben links ins Symbol, ohne Bestand steht dort nichts."""
+def missing(ocr, spots, pitch, lines, close):
+    """Namen der Items ohne Bestand. Das Spiel schreibt die Stückzahl oben links ins Symbol, ohne Bestand steht dort nichts.
+    Unter "Popular" fehlt sie immer: Dort zählt, ob dasselbe Item weiter unten noch einmal mit Stückzahl steht."""
     at = [(int(x - pitch), int(y - 0.25 * pitch)) for _, x, y in spots]
     cells = ocr.bright(at, round(0.11 * pitch), round(0.16 * pitch))
-    none = {s[0] for s, c in zip(spots, cells) if not _digit(c, pitch)}
-    if len(none) == len(spots) and not any("have" in s.lower().split() or "habe" in s.lower().split() for s in texts):
-        return set()                                        # vielleicht das Fenster "I Want" ganz ohne Stückzahlen
-    return none
+    owned = {s[0] for s, c in zip(spots, cells) if _digit(c, pitch)}
+    if not owned:                                           # gar keine Zahl: nur grau, wenn hier welche stehen müssten
+        words = [s.lower().split() for s in (*lines, *close)]
+        popular = any(_norm(" ".join(w[0] for w in row)) in ("popular", "beliebt") and row[0][1] > pitch * close.scale for row in _pieces(close))
+        if not any("have" in w or "habe" in w for w in words) or popular:
+            return set()
+    return {s[0] for s in spots} - owned

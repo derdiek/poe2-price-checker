@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.39 (test version)
+PoE2 Price Checker 0.9.40 (test version)
 
 START
-1. Run PoE2PriceChecker-0.9.39.exe. No installation or login needed.
+1. Run PoE2PriceChecker-0.9.40.exe. No installation or login needed.
    The file is not signed, so Windows may show a SmartScreen warning.
    Please download it from derdiek.de only.
 2. Choose your league and, if needed, the language (Deutsch/English).
@@ -26,7 +26,8 @@ Ctrl+E  Check the item under the mouse. You can check several items in a row wit
        Bold is roughly what one of them sells for in ex, next to it the price in the currency with the most volume.
        "81.5 : 1 chaos  0.222 ex" means 81.5 of them for 1 chaos, one is worth 0.222 ex.
        "18.3 chaos  331 ex" means one sells for 18.3 chaos, which is 331 ex. "~" marks low trading volume, "–" no rate.
-       Prices of items you have none of are grey.
+       Prices of items you have none of are grey. Under "Popular" the game shows no stock:
+       there a price is only colored if the same item is also visible further down with its count.
        A click, the mouse wheel or Esc removes the rates. After scrolling just press Ctrl+E again.
        The rates come from poe.ninja. If they are older than 10 minutes, the tool reloads them right away.
        Their time is shown at the top right. The rate in the game can still differ a little.

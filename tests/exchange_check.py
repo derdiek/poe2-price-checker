@@ -39,3 +39,17 @@ assert none == {"Perfect Orb of Transmutation", "Perfect Regal Orb", "Greater Ex
                 "Perfect Chaos Orb", "Orb of Annulment", "Fracturing Orb", "Hinekora's Lock", "Mirror of Kalandra", "Cryptic Key",
                 "Perfect Jeweller's Orb"}, none
 print("Bestand-Prüfung bestanden:", len(none), "ohne,", len(d["cells"]) - len(none), "mit")
+
+# Ohne Zahl unter "Popular": der zweite Eintrag entscheidet
+def L(*t):
+    l=scan.Lines([a for a,_ in t]); l.scale=1.0; l.raw=[{'t':a,'x':x,'y':10,'h':20,'w':[[a,x,10,90,20]]} for a,x in t]; return l
+hit=[]
+class O: bright=lambda s,at,w,h:list(range(len(at)))
+scan._digit=lambda c,p:c in hit
+sp=[('Divine Orb',600,200),('Vaal Orb',900,200),('Divine Orb',600,600)]; m=lambda *t:scan.missing(O(),sp,297,L(*t),L(*t))
+assert m(('I HAVE',500),('RUNES',20))=={'Divine Orb','Vaal Orb'}
+assert m(('I HAVE',500),('POPULAR',20))=={'Divine Orb','Vaal Orb'}
+assert m(('I HAVE',500),('POPULAR',600))==set()
+assert m(('I WANT',500),('RUNES',20))==set()
+hit[:]=[2]; assert m(('I HAVE',500),('POPULAR',600))=={'Vaal Orb'}
+print("Popular-Prüfung bestanden")

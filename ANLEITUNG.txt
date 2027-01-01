@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.39 (Testversion)
+PoE2 Price Checker 0.9.40 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.39.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.40.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
@@ -25,7 +25,8 @@ Strg+E  Item unter der Maus prüfen. Mehrere Items hintereinander gehen ohne War
        an jedes Item. Fett steht, was 1 Stück ungefähr in Ex einbringt, daneben der Preis in der Währung
        mit dem meisten Umsatz. "81,5 : 1 chaos  0,222 ex" heißt: 81,5 Stück für 1 Chaos, 1 Stück bringt 0,222 Ex.
        "18,3 chaos  331 ex" heißt: 1 Stück bringt 18,3 Chaos, das sind 331 Ex. "~" steht für wenig Handel, "–" für keinen Kurs.
-       Grau sind die Preise von Items, von denen du nichts hast.
+       Grau sind die Preise von Items, von denen du nichts hast. Unter "Popular" zeigt das Spiel keinen Bestand:
+       Dort ist ein Preis nur farbig, wenn das Item im Bild noch einmal mit Stückzahl steht.
        Bei Klick, Mausrad oder Esc verschwinden die Kurse. Nach dem Scrollen einfach noch einmal Strg+E.
        Die Kurse kommen von poe.ninja. Sind sie älter als 10 Minuten, lädt das Tool sie dabei neu.
        Die Uhrzeit steht oben rechts daneben. Im Spiel kann der Kurs trotzdem schon etwas anders sein.
