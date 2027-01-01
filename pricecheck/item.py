@@ -6,7 +6,7 @@ from .german import German, is_german
 from .i18n import t as tr
 
 NUM = r"[+-]?\d+(?:\.\d+)?"
-ROLL = re.compile(r"(?<=\d)\(-?[\d.]+(?:--?[\d.]+)?\)")          # 94(80-99) -> 94
+ROLL = re.compile(r"(?<=\d)\([+-]?[\d.]+(?:[-–—][+-]?[\d.]+)?\)")          # 94(80-99) -> 94, +38(-40-+40) -> +38
 OPEN = re.compile(r"\((?:\.\.\.|…)\)")                    # "Grants Lesser Assault Affinity(...)": zufällig aus vielen gewählt
 TAG = re.compile(r" \((rune|added rune|enchant|implicit|desecrated|crafted|fractured|mutated|scourge)\)$")
 HEADER = re.compile(r'^\{ (?P<kind>[^"—(]*?)\s*(?:"(?P<name>[^"]*)")?\s*(?:\((?:Tier|Rank): (?P<tier>\d+)\))?\s*(?:—.*)?\}$')
@@ -115,7 +115,7 @@ class Item:
 
 def _key(text):
     text = re.sub(r"\+(?=[#\d])", "", text)
-    return re.sub(r"\s+", " ", re.sub(NUM, "#", text)).strip().lower()
+    return re.sub(r"(?<!\S)-#", "#", re.sub(r"\s+", " ", re.sub(NUM, "#", text))).strip().lower()      # die API schreibt auch "-# seconds"
 
 
 def _canon(text):
@@ -165,7 +165,7 @@ class StatIndex:
         """-> (hits, invertiert)"""
         if hits := self._exact(text):
             return hits, False
-        for a, b in (("reduced", "increased"), ("increased", "reduced"), ("less", "more"), ("more", "less")):
+        for a, b in (("reduced", "increased"), ("increased", "reduced"), ("less", "more"), ("more", "less"), ("slower", "faster"), ("faster", "slower")):
             if re.search(rf"\b{a}\b", text):
                 if hits := self._exact(re.sub(rf"\b{a}\b", b, text, count=1)):
                     return hits, True
@@ -313,7 +313,7 @@ class Parser:
     def _note_roll(mod, lines):
         """Lage des Werts in seinem Bereich merken, z. B. +8(0-20) = 0,4."""
         spots = []
-        for v, a, b in re.findall(r"([+-]?\d[\d.,]*)\((-?[\d.]+)[-–—](-?[\d.]+)\)", " ".join(lines)):
+        for v, a, b in re.findall(r"([+-]?\d[\d.,]*)\(([+-]?[\d.]+)[-–—]([+-]?[\d.]+)\)", " ".join(lines)):
             lo, hi = float(a), float(b)
             if hi != lo:
                 spots.append(min(1, max(0, (float(v.replace(",", "")) - lo) / (hi - lo))))

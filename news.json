@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.49",
+  "de": ["Werte, die von Minus bis Plus reichen, werden jetzt erkannt, zum Beispiel die Widerstände von Ventor's Gamble"],
+  "en": ["Values that range from minus to plus are now recognized, such as the resistances on Ventor's Gamble"]},
  {"version": "0.9.48",
   "de": ["LootScale hat jetzt ein eigenes Icon"],
   "en": ["LootScale now has its own icon"]},

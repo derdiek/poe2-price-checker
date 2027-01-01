@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 const NUM = '[+-]?\\d+(?:\\.\\d+)?';
-const ROLL = /(?<=\d)\(-?[\d.]+(?:--?[\d.]+)?\)/g;
+const ROLL = /(?<=\d)\([+-]?[\d.]+(?:[-–—][+-]?[\d.]+)?\)/g;
 const OPEN = /\((?:\.\.\.|…)\)/;                          // zufällig aus vielen gewählter Modifier
 const TAG = / \((rune|added rune|enchant|implicit|desecrated|crafted|fractured|mutated|scourge)\)$/;
 const HEADER = /^\{ (?<kind>[^"—(]*?)\s*(?:"(?<name>[^"]*)")?\s*(?:\((?:Tier|Rank): (?<tier>\d+)\))?\s*(?:—.*)?\}$/;
@@ -35,7 +35,7 @@ const SUFFIX = / \((Local|Global|Charm|Gold Piles|Jewel|Flask|Jewellery|Armour|W
 
 const esc = s => s.replace(/[\\^$.*+?()[\]{}|\/]/g, '\\$&');
 const word = (s, flags) => new RegExp('(?<![\\p{L}\\p{N}_])' + esc(s) + '(?![\\p{L}\\p{N}_])', 'u' + (flags || ''));
-const key = s => s.replace(/\+(?=[#\d])/g, '').replace(new RegExp(NUM, 'g'), '#').replace(/\s+/g, ' ').trim().toLowerCase();
+const key = s => s.replace(/\+(?=[#\d])/g, '').replace(new RegExp(NUM, 'g'), '#').replace(/\s+/g, ' ').replace(/(?<!\S)-#/g, '#').trim().toLowerCase();
 const canon = s => s.replace(/\+(?=[#\d])/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
   .replace(/\ban additional\b/g, '1 additional').replace(/(?<=[a-z]{2})(?:(?<=x|h)es|(?<!s)s)\b/g, '');
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -71,7 +71,7 @@ class StatIndex {
   match(text) {
     let hits = this.exact(text);
     if (hits.length) return [hits, false];
-    for (const [a, b] of [['reduced', 'increased'], ['increased', 'reduced'], ['less', 'more'], ['more', 'less']]) {
+    for (const [a, b] of [['reduced', 'increased'], ['increased', 'reduced'], ['less', 'more'], ['more', 'less'], ['slower', 'faster'], ['faster', 'slower']]) {
       const r = new RegExp('\\b' + a + '\\b');
       if (r.test(text) && (hits = this.exact(text.replace(r, b))).length) return [hits, true];
     }
@@ -312,7 +312,7 @@ class Parser {
   }
   roll(mod, text) {
     const spots = [], ranges = [];
-    for (const m of text.matchAll(/([+-]?\d[\d.,]*)\((-?[\d.]+)[-–—](-?[\d.]+)\)/g)) {
+    for (const m of text.matchAll(/([+-]?\d[\d.,]*)\(([+-]?[\d.]+)[-–—]([+-]?[\d.]+)\)/g)) {
       const lo = Number(m[2]), hi = Number(m[3]);
       if (hi !== lo) { spots.push(Math.min(1, Math.max(0, (Number(m[1].replace(/,/g, '')) - lo) / (hi - lo)))); ranges.push(`${m[2]}–${m[3]}`); }
     }
