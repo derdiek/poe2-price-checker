@@ -189,6 +189,7 @@ function update() {
   $('one').textContent = on.length ? T.only : T.none;
   const build = (k, list = on) => A.trim(A.buildQuery(item, list, k, {status: $('status').value, baseOnly: $('base').checked && !$('baseBox').hidden})), q = build(need);
   $('go').href = A.link($('league').value, q);
+  $('url').value = $('go').href.replace(/%(22|7B|7D|3A|2C|5B|5D)/g, decodeURIComponent);      // lesbarer, bleibt aber ein gültiger Link
   $('loose').hidden = n < 2 || need < 2;
   if (!$('loose').hidden) {
     $('loose').href = A.link($('league').value, build(need - 1));
@@ -351,6 +352,7 @@ function listMods() {
 $('kind').addEventListener('change', showClass);
 $('variant').addEventListener('change', showVariant);
 $('find').addEventListener('input', listMods);
+$('url').addEventListener('focus', e => e.target.select());
 
 const save = () => store({league: $('league').value, discount: $('discount').value, status: $('status').value});
 $('text').addEventListener('input', read);
