@@ -474,6 +474,17 @@ function trim(q) {
   if (cost(q) > 95 && spare(q)) delete q.filters.misc_filters;
   return q;
 }
+/* Suche nach Items mit ähnlichem Hauptwert (DPS oder höchster Abwehrwert), wie im Programm höchstens das 1,35-Fache.
+   Bei Waffen darf die Hälfte der übrigen Werte fehlen, bei Rüstungen nur einer mehr, denn dort machen sie den Preis. */
+const NEAR = 1.35, DPS = ['dps', 'pdps', 'edps'], DEFENCE = ['ar', 'ev', 'es', 'ward'];
+function similar(it, rows, need) {
+  if (it.rarity === 'Unique') return null;
+  const main = rows.filter(r => r.m.kind === 'prop' && r.m.value > 0 && [...DPS, ...DEFENCE].includes(r.m.prop)).reduce((a, r) => !a || r.m.value > a.m.value ? r : a, null);
+  if (!main || main.max !== null && main.max !== undefined) return null;       // eigene Obergrenze gilt
+  const max = round(main.m.value * NEAR, 1), free = rows.filter(r => r.m.kind !== 'prop' && !r.must).length, weapon = DPS.includes(main.m.prop);
+  if (main.min > max) return null;
+  return {rows: rows.map(r => r === main ? {...r, max} : r), need: free ? Math.max(1, Math.min(need - 1, weapon ? Math.ceil(free / 2) : free)) : 0, free, main, max};
+}
 const row = m => ({m, min: 0, max: null, must: m.key});
 function slim(it, mods, baseOnly) {
   mods = [...mods];
@@ -502,6 +513,6 @@ function preset(it, baseOnly) {
 const link = (league, q) => 'https://www.pathofexile.com/trade2/search/poe2/' + encodeURIComponent(league) + '?q='
   + encodeURIComponent(JSON.stringify({query: q, sort: {price: 'asc'}}));
 
-const api = {Parser, German, ParseError, isGerman, bound, buildQuery, trim, cost, fits, preset, link};
+const api = {Parser, German, ParseError, isGerman, bound, buildQuery, trim, cost, fits, preset, similar, link};
 if (typeof module === 'object' && module.exports) module.exports = api; else root.PoE2Item = api;
 })(typeof self === 'undefined' ? this : self);

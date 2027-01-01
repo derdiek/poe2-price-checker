@@ -5,7 +5,7 @@ const A = window.PoE2Item, $ = id => document.getElementById(id), EN = document.
 const DIR = document.currentScript.dataset.dir;
 const T = EN ? {
   min: 'Min', max: 'Max', must: 'Required', tier: 'Tier', range: 'possible', of: 'of {n} ticked modifiers must match', all: 'all', some: 'at least {a}',
-  loose: 'Looser: at least {a} of {n}', only: 'The one ticked modifier must match.', none: 'No modifier ticked: the search only uses the item type.', prop: 'always counts',
+  loose: 'Looser: at least {a} of {n}', near: 'Similar {w}: {a} to {b}', nearUp: 'Similar {w}: up to {b}', nearMods: ', at least {a} of {n}', only: 'The one ticked modifier must match.', none: 'No modifier ticked: the search only uses the item type.', prop: 'always counts',
   noitem: 'This is not a Path of Exile 2 item. Hover the item in the game, press Ctrl+C and paste the text here. The game must be set to English or German.',
   noname: 'The copied text has no item name. Please copy the item again.', load: 'The item data could not be loaded. Please reload the page.',
   big: 'This search is probably too large for visitors who are not logged in on the trade site. Untick some modifiers or log in there.',
@@ -14,7 +14,7 @@ const T = EN ? {
   corrupted: 'corrupted', ilvl: 'item level', fail: 'Copying did not work. Right-click the red button and copy the link there.'
 } : {
   min: 'Min', max: 'Max', must: 'Pflicht', tier: 'Tier', range: 'möglich', of: 'von {n} angehakten Modifiern müssen passen', all: 'alle', some: 'mindestens {a}',
-  loose: 'Lockerer: mindestens {a} von {n}', only: 'Der eine angehakte Modifier muss passen.', none: 'Kein Modifier angehakt: gesucht wird nur nach der Art des Items.', prop: 'zählt immer',
+  loose: 'Lockerer: mindestens {a} von {n}', near: 'Ähnliche Werte: {w} {a} bis {b}', nearUp: 'Ähnliche Werte: {w} bis {b}', nearMods: ', mindestens {a} von {n}', only: 'Der eine angehakte Modifier muss passen.', none: 'Kein Modifier angehakt: gesucht wird nur nach der Art des Items.', prop: 'zählt immer',
   noitem: 'Das ist kein Item aus Path of Exile 2. Zeig im Spiel auf das Item, drück Strg+C und füg den Text hier ein. Das Spiel muss auf Deutsch oder Englisch laufen.',
   noname: 'Im kopierten Text fehlt der Name des Items. Bitte kopier es noch einmal.', load: 'Die Item-Daten konnten nicht geladen werden. Bitte lade die Seite neu.',
   big: 'Diese Suche ist wahrscheinlich zu groß, wenn du auf der Trade-Seite nicht angemeldet bist. Nimm ein paar Haken weg oder melde dich dort an.',
@@ -146,12 +146,19 @@ function update() {
   }
   $('one').hidden = n > 1 || on.length > 1 || !rows.length;
   $('one').textContent = on.length ? T.only : T.none;
-  const build = k => A.trim(A.buildQuery(item, on, k, {status: $('status').value, baseOnly: $('base').checked && !$('baseBox').hidden})), q = build(need);
+  const build = (k, list = on) => A.trim(A.buildQuery(item, list, k, {status: $('status').value, baseOnly: $('base').checked && !$('baseBox').hidden})), q = build(need);
   $('go').href = A.link($('league').value, q);
   $('loose').hidden = n < 2 || need < 2;
   if (!$('loose').hidden) {
     $('loose').href = A.link($('league').value, build(need - 1));
     $('loose').textContent = fill(T.loose, {a: need - 1, n});
+  }
+  const s = A.similar(item, on, need), low = s && s.main.min;
+  $('near').hidden = !s;
+  if (s) {
+    const show = v => Math.round(v).toLocaleString(EN ? 'en' : 'de');
+    $('near').href = A.link($('league').value, build(s.need, s.rows));
+    $('near').textContent = fill(low === null ? T.nearUp : T.near, {w: say(s.main.m.text), a: show(low), b: show(s.max)}) + (s.free > 1 ? fill(T.nearMods, {a: s.need, n: s.free}) : '');
   }
   $('big').hidden = A.cost(q) <= 95;
   $('big').textContent = T.big;
