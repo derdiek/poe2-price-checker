@@ -1,0 +1,116 @@
+"""Auswahlliste für „Item zusammenstellen“: welche Modifier auf welcher Itemart möglich sind.
+python tools/build_mods.py <Ordner mit mods.json, mods_by_base.json, base_items.json von https://repoe-fork.github.io/poe2/ (.min.json)>
+Nach größeren Patches neu laden und ausführen, danach tools/build_web.py."""
+import collections, json, re, sys
+from pathlib import Path
+R = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R)); sys.stdout.reconfigure(encoding="utf8")
+from pricecheck.item import CATEGORY, Item, Parser
+D = Path(sys.argv[1]); load = lambda p: json.loads(Path(p).read_text("utf8")); seed = lambda n: load(R / "pricecheck/seed" / f"{n}.json")
+MODS, BY, BASES = (load(D / f"{n}.json") for n in ("mods", "mods_by_base", "base_items"))
+P = Parser(seed("stats"), seed("items")); DE = seed("de")
+de_base = {}
+for de, en in DE["items"].items(): de_base.setdefault(en, de)
+CLASSES = [("Rings", "Ringe"), ("Amulets", "Amulette"), ("Belts", "Gürtel"), ("Gloves", "Handschuhe"), ("Boots", "Stiefel"), ("Helmets", "Helme"),
+    ("Body Armours", "Körperrüstungen"), ("Tower Shields", "Turmschilde"), ("Crest Shields", "Wappenschilde"), ("Targes", "Tartschen"), ("Bucklers", "Faustschilde"), ("Foci", "Fokusse"),
+    ("Quivers", "Köcher"), ("Bows", "Bögen"), ("Crossbows", "Armbrüste"), ("Quarterstaves", "Kampfstäbe"), ("Spears", "Speere"),
+    ("One Hand Maces", "Einhandstreitkolben"), ("Two Hand Maces", "Zweihandstreitkolben"), ("One Hand Swords", "Einhandschwerter"), ("Two Hand Swords", "Zweihandschwerter"),
+    ("One Hand Axes", "Einhandäxte"), ("Two Hand Axes", "Zweihandäxte"), ("Claws", "Klauen"), ("Daggers", "Dolche"), ("Flails", "Flegel"), ("Talismans", "Talismane"),
+    ("Wands", "Zauberstäbe"), ("Staves", "Stäbe"), ("Sceptres", "Zepter"), ("Traps", "Fallen"), ("Jewels", "Juwelen"), ("Tablet", "Tafeln"), ("Waystones", "Wegsteine"),
+    ("Charms", "Phiolen"), ("Life Flasks", "Lebensfläschchen"), ("Mana Flasks", "Manafläschchen"), ("Relics", "Relikte")]
+ARMOUR = {"str": ("Armour", "Rüstung", ["ar"]), "dex": ("Evasion", "Ausweichen", ["ev"]), "int": ("Energy Shield", "Energieschild", ["es"]),
+    "str_dex": ("Armour and Evasion", "Rüstung und Ausweichen", ["ar", "ev"]), "str_int": ("Armour and Energy Shield", "Rüstung und Energieschild", ["ar", "es"]),
+    "dex_int": ("Evasion and Energy Shield", "Ausweichen und Energieschild", ["ev", "es"]), "str_dex_int": ("Armour, Evasion and Energy Shield", "Rüstung, Ausweichen und Energieschild", ["ar", "ev", "es"])}
+NUM = re.compile(r"\((-?[\d.]+)-(-?[\d.]+)\)"); norm = lambda s: re.sub(r"\s+", " ", re.sub(r"[+-]?\d+(?:\.\d+)?|[+-]?#", "#", s)).strip().lower()
+german = collections.defaultdict(dict)
+for de, en, neg, value in DE["stats"]: german[norm(en)].setdefault((bool(neg), value is not None), de)
+lost = collections.Counter()
+
+def stat(text, cat, kind):
+    """-> (Text mit #, deutscher Text, Kennungen, kleinster Wert, größter Wert, niedriger ist besser) oder None"""
+    ends = []
+    for side in (1, 2):
+        it = Item(); it.category = cat
+        if not P._add(it, NUM.sub(lambda m: m[side], text), kind, None): return None
+        ends.append(it.mods[0])
+    a, b = ends
+    tpl = lambda s: re.sub(r"(?<![\w.#])([+]?)\d+(?:\.\d+)?", r"\1#", s)
+    fixed = a.value is not None and not NUM.search(text)
+    trade = next(e["text"] for e in ENTRIES[a.ids[0]])
+    trade = re.sub(r" \((Local|Global|Charm|Gold Piles|Jewel|Flask|Jewellery|Armour|Weapons|Tablets)\)$", "", trade)
+    mine = german.get(norm(trade), {}); inv = norm(trade) != norm(text) and a.value is not None and a.value < 0
+    de = mine.get((inv, False)) or mine.get((inv, True)) or (mine.get((False, False)) if not inv else None) or ""
+    v = (None, None) if a.value is None else tuple(sorted((a.value, b.value)))
+    return tpl(NUM.sub("#", text)), de, a.ids, *v, a.lower_better
+ENTRIES = collections.defaultdict(list)
+for g in seed("stats")["result"]:
+    for e in g["entries"]: ENTRIES[e["id"]].append(e)
+
+def line(text, cat, kind):
+    text = re.sub(r"\[(?:[^\]|]*\|)?([^\]]*)\]", r"\1", text)
+    if s := stat(text, cat, kind): return [s]
+    parts = [stat(t, cat, kind) for t in text.split("\n")]
+    if all(parts): return parts
+    lost[text.replace("\n", " / ")] += 1
+    return [p for p in parts if p]
+
+def allowed(mod, tags):
+    for w in mod["spawn_weights"]:
+        if w["tag"] in tags: return w["weight"] > 0
+    return False
+DESECRATED = {k: v for k, v in MODS.items() if v["domain"] == "desecrated" and v["generation_type"] in ("prefix", "suffix")}
+table, index = [], {}
+def pool(tags, mods, cat):
+    found = {}
+    for affix, kind, k in mods:
+        m = MODS[k]; parts = line(m["text"], cat, kind) if m.get("text") else []
+        if not parts: continue
+        key = (affix, kind, tuple(tuple(p[2]) for p in parts), tuple(p[0] for p in parts) if parts[0][3] is None else None)
+        e = found.setdefault(key, {"a": affix, "x": kind == "desecrated", "s": [[p[0], p[1], p[2], p[5]] for p in parts], "r": {}})
+        e["r"][json.dumps([[p[3], p[4]] for p in parts])] = min(m["required_level"], e["r"].get(json.dumps([[p[3], p[4]] for p in parts]), 999))
+    out = []
+    for e in found.values():
+        best = lambda r: abs(json.loads(r[0])[0][1] or 0)
+        tiers = [[lvl, *json.loads(v)] for v, lvl in sorted(e["r"].items(), key=lambda r: (-r[1], -best(r)))]
+        row = [e["a"], int(e["x"]), e["s"], tiers]; key = json.dumps(row)
+        if key not in index: index[key] = len(table); table.append(row)
+        out.append(index[key])
+    return sorted(out, key=lambda i: (table[i][0], table[i][1], table[i][2][0][0].lstrip("+#% ").lower()))
+
+classes = []
+for cls, name in CLASSES:
+    groups = collections.defaultdict(lambda: [set(), set(), []])
+    for tags, x in BY.get(cls, {}).items():
+        names = [BASES[b]["name"] for b in x["bases"] if BASES[b]["release_state"] == "released" and "demigods" not in BASES[b]["tags"]]
+        if not names or "not_for_sale" in tags and cls != "Jewels": continue
+        t = tags.split(",")
+        attr = next((a[:-7] for a in t if a.endswith("_armour") and a[:-7] in ARMOUR), None)
+        mods = {(int(g == "suffix"), "explicit", k) for g in ("prefix", "suffix") for f in x["mods"].get(g, {}).values() for k in f}
+        mods |= {(int(v["generation_type"] == "suffix"), "desecrated", k) for k, v in DESECRATED.items() if allowed(v, t)}
+        if attr and cls in ("Gloves", "Boots", "Helmets", "Body Armours"): key = attr
+        elif cls in ("Gloves", "Boots", "Helmets", "Body Armours"): continue
+        else: key = frozenset(mods)
+        g = groups[key]; g[0] |= set(t); g[1] |= mods; g[2] += names
+    if not groups: continue
+    cat = CATEGORY[cls]; variants = []
+    many = len(groups) > 1
+    for key, (tags, mods, names) in groups.items():
+        p = pool(tags, mods, cat); names = list(dict.fromkeys(names))
+        if key in ARMOUR: variants.append([*ARMOUR[key][:2], "", ARMOUR[key][2], p])
+        elif many and cls != "Waystones":
+            variants += [[n, de_base.get(n, n), n, [], p] for n in names if n in P.bases]
+        else: variants.append(["", "", "", [], p])
+    if cls == "Waystones": variants = [["", "", "", [], sorted({i for v in variants for i in v[4]}, key=lambda i: (table[i][0], table[i][2][0][0].lstrip("+#% ").lower()))]]
+    if many and cls not in ("Waystones", "Jewels"):
+        order = lambda i: (table[i][0], table[i][1], table[i][2][0][0].lstrip("+#% ").lower())
+        full = {}
+        for v in variants:                              # „egal“: alles, was auf irgendeiner Variante geht, je Modifier die längste Stufenliste
+            for i in v[4]:
+                k = json.dumps([table[i][0], table[i][1], [[s[0], s[2]] for s in table[i][2]]]); full[k] = max(full.get(k, i), i, key=lambda j: len(table[j][3]))
+        variants.insert(0, ["", "", "", [], sorted(full.values(), key=order)])
+    limit = 2 if cls in ("Jewels", "Tablet") else 1 if "Flasks" in cls or cls == "Charms" else 3
+    classes.append([cls, name, cat, limit, variants])
+out = {"classes": classes, "mods": table}
+(R / "tools/mods.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), "utf8")
+print(len(classes), "Itemarten,", len(table), "Modifier,", (R / "tools/mods.json").stat().st_size // 1024, "KB; ohne Suchwert:", len(lost))
+[print("  ", n, t[:150]) for t, n in lost.most_common(40)]
+no = {s[1] == "" and s[0] for m in table for s in m[2]} - {False}; print("ohne deutschen Text:", len(no), list(no)[:25])

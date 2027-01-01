@@ -11,7 +11,10 @@ const T = EN ? {
   big: 'This search is probably too large for visitors who are not logged in on the trade site. Untick some modifiers or log in there.',
   cut: 'The item has more values than the trade site allows without a login. The most important ones are ticked.',
   unknown: 'Not recognized, so not part of the search: ', unid: 'This item is unidentified, so its modifiers are unknown.', copied: 'Copied', copy: 'Copy link',
-  corrupted: 'corrupted', ilvl: 'item level', fail: 'Copying did not work. Right-click the red button and copy the link there.'
+  pre: 'Prefixes', suf: 'Suffixes', des: 'desecrated', any: 'any', all1: 'All', pick: 'Choose …', anyTier: 'any tier', from: 'from item level', avg: 'average', nothing: 'No modifier matches your search.', twice: 'adds up with another chosen modifier',
+  limit: 'An item has at most {p} prefixes and {s} suffixes. That is why at most {a} of your {n} modifiers can be required.',
+  over: 'An item has at most {p} prefixes and {s} suffixes. With this many required modifiers there will be no results.', gone: 'Not possible on this item, so removed: ',
+  corrupted: 'corrupted', ilvl: 'item level', fail: 'Copying did not work. Right-click the blue button and copy the link there.'
 } : {
   min: 'Min', max: 'Max', must: 'Pflicht', tier: 'Tier', range: 'möglich', of: 'von {n} angehakten Modifiern müssen passen', all: 'alle', some: 'mindestens {a}',
   loose: 'Lockerer: mindestens {a} von {n}', near: 'Ähnliche Werte: {w} {a} bis {b}', nearUp: 'Ähnliche Werte: {w} bis {b}', nearMods: ', mindestens {a} von {n}', only: 'Der eine angehakte Modifier muss passen.', none: 'Kein Modifier angehakt: gesucht wird nur nach der Art des Items.', prop: 'zählt immer',
@@ -20,7 +23,10 @@ const T = EN ? {
   big: 'Diese Suche ist wahrscheinlich zu groß, wenn du auf der Trade-Seite nicht angemeldet bist. Nimm ein paar Haken weg oder melde dich dort an.',
   cut: 'Das Item hat mehr Werte, als die Trade-Seite ohne Anmeldung erlaubt. Angehakt sind die wichtigsten.',
   unknown: 'Nicht erkannt und deshalb nicht in der Suche: ', unid: 'Das Item ist nicht identifiziert, seine Modifier sind deshalb unbekannt.', copied: 'Kopiert', copy: 'Link kopieren',
-  corrupted: 'verderbt', ilvl: 'Gegenstandsstufe', fail: 'Kopieren hat nicht geklappt. Klick mit rechts auf den roten Knopf und kopier dort den Link.'
+  pre: 'Präfixe', suf: 'Suffixe', des: 'entweiht', any: 'egal', all1: 'Alle', pick: 'Auswählen …', anyTier: 'Stufe egal', from: 'ab Gegenstandsstufe', avg: 'Durchschnitt', nothing: 'Kein Modifier passt zu deiner Eingabe.', twice: 'wird mit einem anderen gewählten Modifier zusammengezählt',
+  limit: 'Ein Item hat höchstens {p} Präfixe und {s} Suffixe. Deshalb können höchstens {a} deiner {n} Modifier verlangt werden.',
+  over: 'Ein Item hat höchstens {p} Präfixe und {s} Suffixe. Mit so vielen Pflichtwerten gibt es keine Treffer.', gone: 'Auf diesem Item nicht möglich und deshalb entfernt: ',
+  corrupted: 'verderbt', ilvl: 'Gegenstandsstufe', fail: 'Kopieren hat nicht geklappt. Klick mit rechts auf den blauen Knopf und kopier dort den Link.'
 };
 const NAMES = {'DPS gesamt': 'Total DPS', 'Physische DPS': 'Physical DPS', 'Elementare DPS': 'Elemental DPS', 'Rüstung': 'Armour', 'Ausweichen': 'Evasion',
   'Energieschild': 'Energy Shield', 'Blockchance': 'Block chance', 'Summe Elementarwiderstände': 'Total elemental resistance',
@@ -30,6 +36,7 @@ const NAMES = {'DPS gesamt': 'Total DPS', 'Physische DPS': 'Physical DPS', 'Elem
 const say = s => EN && NAMES[s] || s, fill = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 let item = null, rows = [], need = 0, run = 0;
+let lists = null, kind = null, picks = new Map(), building = false;      // Item zusammenstellen
 
 const get = f => fetch(DIR + f, {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
 const ready = get('data.json').then(d => {
@@ -51,6 +58,7 @@ function message(...texts) {
 }
 
 async function read() {
+  if (building) return;
   const text = $('text').value, mine = ++run;
   if (!text.trim()) { item = null; $('result').hidden = true; $('text').classList.remove('small'); message(); return; }
   try {
@@ -71,7 +79,7 @@ async function read() {
 
 /* Vorauswahl neu setzen: nach dem Einfügen und wenn Abschlag oder Basis geändert wird */
 function start() {
-  if (!item) return;
+  if (!item || item.built) return;
   const byBase = $('base').checked, p = A.preset(item, byBase), d = Number($('discount').value) / 100;
   rows = item.mods.map(m => {
     const b = A.bound(m, d);
@@ -98,9 +106,9 @@ function table() {
     const m = r.m, name = say(EN ? m.text : m.shown || m.text), tr = el('tr', {className: r.on ? '' : 'off'});
     const info = [m.tier && `${T.tier} ${m.tier}`, m.range && `${T.range} ${m.range}`, say(m.note), m.kind === 'prop' && r.on && T.prop].filter(Boolean).join(' · ');
     const tick = el('input', {type: 'checkbox', checked: r.on, onchange: e => {
-      const before = free().length;
+      const before = full();
       r.on = e.target.checked;
-      const now = free().length;
+      const now = full();
       need = need >= before ? now : Math.min(Math.max(need, now ? 1 : 0), now);        // „alle“ bleibt „alle“
       tr.className = r.on ? '' : 'off';
       update();
@@ -118,9 +126,9 @@ function table() {
     must.dataset.l = m.kind === 'prop' ? '' : T.must;
     if (m.kind !== 'prop') {
       const c = el('input', {type: 'checkbox', checked: r.must, onchange: e => {
-        const before = free().length;
+        const before = full();
         r.must = e.target.checked;
-        const now = free().length;
+        const now = full();
         need = need >= before ? now : Math.min(Math.max(need, now ? 1 : 0), now);
         if (r.must && !r.on) tick.click(); else update();
       }});
@@ -129,18 +137,31 @@ function table() {
     }
     const text = el('span', {}, name);
     if (info) text.append(el('small', {textContent: info}));
-    tr.append(el('td', {}, el('label', {}, tick, text)), num('min'), num('max'), must);
+    const cell = el('td', {}, el('label', {}, tick, text));
+    if (r.tiers) cell.append(tierBox(r, name));
+    tr.append(cell, num('min'), num('max'), must);
     return tr;
   }));
   update();
 }
 const free = () => rows.filter(r => r.on && r.m.kind !== 'prop' && !r.must);
+/* So viele Modifier kann ein Item höchstens zu viel haben: mehr als drei Präfixe oder Suffixe gibt es nicht. */
+function excess() {
+  if (!item || !item.built) return 0;
+  const n = [0, 0];
+  for (const p of picks.values()) if (p.rows.some(r => r.on && rows.includes(r))) n[p.mod[0]]++;
+  return Math.max(0, n[0] - item.limit) + Math.max(0, n[1] - item.limit);
+}
+const full = () => { const n = free().length; return n ? Math.max(1, n - excess()) : 0; };
 
 function update() {
-  const n = free().length, on = rows.filter(r => r.on);
+  const n = free().length, on = rows.filter(r => r.on), top = full(), over = excess();
+  need = Math.min(need, top);
+  $('limit').hidden = !over;
+  if (over) $('limit').textContent = fill(n > over ? T.limit : T.over, {p: item.limit, s: item.limit, a: top, n});
   $('needBox').hidden = n < 2;
   if (n > 1) {
-    $('need').replaceChildren(...Array.from({length: n}, (_, i) => n - i).map(a => el('option', {value: a, textContent: a === n ? fill(T.all, {n}) : fill(T.some, {a})})));
+    $('need').replaceChildren(...Array.from({length: top}, (_, i) => top - i).map(a => el('option', {value: a, textContent: a === n ? fill(T.all, {n}) : fill(T.some, {a})})));
     $('need').value = need;
     $('of').textContent = fill(T.of, {n});
   }
@@ -165,6 +186,122 @@ function update() {
   $('copy').textContent = T.copy;
 }
 
+/* ---------- Item zusammenstellen: Itemart wählen, dann stehen nur Modifier da, die darauf möglich sind ---------- */
+const number = v => Math.abs(v).toLocaleString(EN ? 'en' : 'de', {maximumFractionDigits: 2});
+const span = ([a, b]) => a === b ? number(a) : Math.abs(a) < Math.abs(b) ? `${number(a)}–${number(b)}` : `${number(b)}–${number(a)}`;
+const sign = m => JSON.stringify([m[0], m[1], m[2].map(s => s[2])]);
+const title = m => m[2].map(s => !EN && s[1] || s[0]).join('\n');
+
+function tierBox(r, name) {
+  const {mod, rows: mine} = r.pick, part = mine.indexOf(r), two = (r.m.text.match(/#/g) || []).length > 1;
+  const box = el('select', {className: 'tier', onchange: e => {
+    r.pick.tier = e.target.value;
+    mine.forEach((x, i) => {
+      if (x.m.value === null) return;
+      const v = r.pick.tier === '' ? null : mod[3][r.pick.tier][i + 1];
+      x.min = v && !x.m.lower ? v[0] : null;
+      x.max = v && x.m.lower ? v[1] : null;
+    });
+    table();
+  }}, el('option', {value: '', textContent: T.anyTier}),
+  ...mod[3].map((t, i) => el('option', {value: i, textContent: `${T.tier} ${i + 1}: ${two ? T.avg + ' ' : ''}${span(t[part + 1])} (${T.from} ${t[0]})`})));
+  box.value = r.pick.tier;
+  box.setAttribute('aria-label', `${T.tier}: ${name}`);
+  return box;
+}
+function choose(i) {
+  const mod = lists.mods[i], p = {mod, tier: '', rows: []};
+  p.rows = mod[2].map(([text, de, ids, lower], k) => {
+    const values = mod[3].map(t => t[k + 1]), flat = values.flat(), none = flat[0] === null;
+    const m = {text, shown: de, kind: 'explicit', value: none ? null : flat[0], ids, lower, key: false, prop: '', tier: null, minor: false,
+      note: mod[1] ? T.des : '', range: none ? '' : span([Math.min(...flat.map(Math.abs)), Math.max(...flat.map(Math.abs))])};
+    return {m, on: true, min: null, max: null, must: false, pick: p};
+  });
+  const first = p.rows.find(r => r.m.value !== null);
+  if (first) first.tiers = true;
+  return p;
+}
+/* Zeilen neu zusammenstellen. Gleiche Werte aus zwei Modifiern zählt die Trade-Seite zusammen, deshalb stehen sie nur einmal da. */
+function collect() {
+  const was = need >= full();
+  rows = item.props.slice();
+  const seen = new Map();
+  for (const p of picks.values()) for (const r of p.rows) {
+    const id = r.m.ids[0];
+    if (seen.has(id)) { seen.get(id).m.note = T.twice; continue; }
+    if (r.m.note === T.twice) r.m.note = p.mod[1] ? T.des : '';
+    seen.set(id, r);
+    rows.push(r);
+  }
+  need = was ? full() : Math.min(Math.max(need, 1), full());
+  table();
+}
+function showClass() {
+  const c = lists.classes[$('kind').value], box = $('variant');
+  kind = null;
+  if (!c) { item = null; picks.clear(); $('variantBox').hidden = $('picker').hidden = $('result').hidden = true; message(); return; }
+  box.replaceChildren(...c[4].map((v, i) => el('option', {value: i, textContent: (EN ? v[0] : v[1]) || T.any})));
+  $('variantBox').hidden = c[4].length < 2;
+  showVariant();
+}
+function showVariant() {
+  const c = lists.classes[$('kind').value], v = c[4][$('variant').value || 0], name = EN ? c[0] : c[1], sub = EN ? v[0] : v[1];
+  kind = v;
+  const prop = (prop, text, on) => ({m: {text, shown: '', kind: 'prop', prop, value: 0, ids: [], note: '', range: '', key: false, lower: false}, on, min: on ? 1 : null, max: null, must: false});
+  const weapon = c[2].startsWith('weapon') && !/wand|staff|sceptre|trap/.test(c[2].replace('warstaff', '')), armour = /^armour\.(?!quiver)/.test(c[2]);
+  item = {built: true, rarity: 'Rare', category: c[2], base: v[2], exact: !!v[2], limit: c[3], name, mods: [], unknown: [], corrupted: false,
+    props: [...(weapon ? [prop('dps', 'DPS gesamt', false), prop('pdps', 'Physische DPS', false), prop('edps', 'Elementare DPS', false)] : []),
+      ...(armour ? [['ar', 'Rüstung'], ['ev', 'Ausweichen'], ['es', 'Energieschild']].filter(([p]) => !v[3].length || v[3].includes(p)).map(([p, t]) => prop(p, t, v[3].includes(p))) : [])]};
+  const same = new Map(v[4].map(i => [sign(lists.mods[i]), i])), gone = [], kept = new Map();
+  for (const [key, p] of picks) if (same.has(key)) {
+    const q = choose(same.get(key));                // Werte behalten, aber die Stufen dieser Itemart nehmen
+    q.rows.forEach((r, k) => Object.assign(r, {on: p.rows[k].on, min: p.rows[k].min, max: p.rows[k].max, must: p.rows[k].must}));
+    kept.set(key, q);
+  } else gone.push(title(p.mod).replace(/\n/g, ' / '));
+  picks = kept;
+  message(...(gone.length ? [T.gone + gone.join('; ')] : []));
+  $('name').textContent = name;
+  $('info').textContent = sub;
+  $('baseBox').hidden = true;
+  $('picker').hidden = $('result').hidden = false;
+  need = Infinity;
+  listMods();
+  collect();
+}
+function listMods() {
+  const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  for (const side of [0, 1]) {
+    const found = kind[4].map(i => lists.mods[i]).filter(m => m[0] === side && words.every(w => m[2].some(s => (s[0] + ' ' + s[1]).toLowerCase().includes(w))));
+    if (!EN) found.sort((a, b) => a[1] - b[1] || title(a).replace(/^[+#% ]+/, '').localeCompare(title(b).replace(/^[+#% ]+/, ''), 'de'));
+    $('side' + side).replaceChildren(...(found.length ? found : [null]).map(m => {
+      if (!m) return el('p', {textContent: T.nothing});
+      const key = sign(m), text = el('span', {}, title(m));
+      if (m[1]) text.append(el('small', {textContent: T.des}));
+      return el('label', {}, el('input', {type: 'checkbox', checked: picks.has(key), onchange: e => {
+        if (e.target.checked) picks.set(key, choose(lists.mods.indexOf(m))); else picks.delete(key);
+        collect();
+      }}), text);
+    }));
+  }
+}
+async function mode(build) {
+  building = build; run++;
+  $('byText').setAttribute('aria-pressed', !build); $('byHand').setAttribute('aria-pressed', build);
+  $('paste').hidden = $('discountBox').hidden = build; $('choose').hidden = !build;
+  item = null; $('result').hidden = true; $('picker').hidden = true; message();
+  if (!build) return read();
+  if (!lists) {
+    try { lists = await get('mods.json'); } catch { if (building) message(T.load); return; }
+    $('kind').replaceChildren(el('option', {value: '', textContent: T.pick}), ...lists.classes.map((c, i) => el('option', {value: i, textContent: EN ? c[0] : c[1]})));
+  }
+  if (building) showClass();
+}
+$('byText').addEventListener('click', () => mode(false));
+$('byHand').addEventListener('click', () => mode(true));
+$('kind').addEventListener('change', showClass);
+$('variant').addEventListener('change', showVariant);
+$('find').addEventListener('input', listMods);
+
 const save = () => store({league: $('league').value, discount: $('discount').value, status: $('status').value});
 $('text').addEventListener('input', read);
 $('text').addEventListener('focus', e => e.target.select());
@@ -172,9 +309,9 @@ $('need').addEventListener('change', e => { need = Number(e.target.value); updat
 for (const id of ['league', 'status']) $(id).addEventListener('change', () => { save(); if (item) update(); });
 $('discount').addEventListener('change', () => { save(); start(); });
 $('base').addEventListener('change', start);
-$('clear').addEventListener('click', () => { $('text').value = ''; $('base').checked = false; read(); $('text').focus(); });
+$('clear').addEventListener('click', () => { if (building) { picks.clear(); $('find').value = ''; $('kind').value = ''; showClass(); return; } $('text').value = ''; $('base').checked = false; read(); $('text').focus(); });
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('go').href); $('copy').textContent = T.copied; } catch { message(T.fail); }
 });
-if ($('text').value) read();                        // Browser stellt den Text beim Zurückgehen wieder her
+if (location.hash === '#build') mode(true); else if ($('text').value) read();                        // Browser stellt den Text beim Zurückgehen wieder her
 })();

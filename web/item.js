@@ -442,7 +442,7 @@ function buildQuery(it, mods, need, opts) {
     if (it.gemLevel) misc.gem_level = {min: it.gemLevel};
     if (it.gemLevel && it.gemSockets > 2) misc.gem_sockets = {min: it.gemSockets};
   } else {
-    if (opts.baseOnly || it.rarity === 'Normal' || BY_BASE.test(it.category)) q.type = it.base;
+    if (it.base && (it.exact || opts.baseOnly || it.rarity === 'Normal' || BY_BASE.test(it.category))) q.type = it.base;
     else type.category = {option: it.category};
     type.rarity = {option: it.rarity === 'Normal' ? 'normal' : 'nonunique'};
     if (it.rarity === 'Normal' && it.ilvl >= 75) type.ilvl = {min: it.ilvl};

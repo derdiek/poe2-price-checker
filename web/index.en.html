@@ -25,11 +25,13 @@
 
 <main class="band"><div class="in">
 <div class="card">
-<label for="text">Copied item</label>
-<textarea id="text" spellcheck="false" autocomplete="off" placeholder="Click here and press Ctrl+V" autofocus></textarea>
+<div class="modes"><button type="button" id="byText" aria-pressed="true">Paste an item</button><button type="button" id="byHand" aria-pressed="false">Start from scratch</button></div>
+<div id="paste"><label for="text">Copied item</label>
+<textarea id="text" spellcheck="false" autocomplete="off" placeholder="Click here and press Ctrl+V" autofocus></textarea></div>
+<div id="choose" class="opts" hidden><label>Item type<select id="kind"></select></label><label id="variantBox" hidden>Variant<select id="variant"></select></label></div>
 <div class="opts">
 <label>League<select id="league"></select></label>
-<label>Lower the values by<select id="discount"><option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select></label>
+<label id="discountBox">Lower the values by<select id="discount"><option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select></label>
 <label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label>
 <button type="button" id="clear">Clear</button>
 </div>
@@ -37,11 +39,17 @@
 <noscript><p class="msg">This page needs JavaScript.</p></noscript>
 </div>
 
+<section id="picker" class="card" hidden>
+<label for="find">Find a modifier</label><input type="search" id="find" autocomplete="off" placeholder="for example life">
+<div class="sides"><fieldset><legend>Prefixes</legend><div id="side0"></div></fieldset><fieldset><legend>Suffixes</legend><div id="side1"></div></fieldset></div>
+</section>
+
 <section id="result" class="card" hidden>
 <h2 id="name"></h2><p id="info"></p>
 <p id="baseBox"><label><input type="checkbox" id="base"> Only the base <span id="baseName"></span></label></p>
 <table id="mods"><thead><tr><th>Modifier</th><th class="n">Min</th><th class="n">Max</th><th class="must">Required</th></tr></thead><tbody id="rows"></tbody></table>
 <p id="needBox" class="need"><select id="need" aria-label="How many must match"></select><span id="of"></span></p>
+<p id="limit" class="msg" hidden></p>
 <p id="one"></p>
 <p id="big" class="msg" hidden></p>
 <div class="go"><a id="go" target="_blank" rel="noopener noreferrer">Search on the trade site</a><a id="loose" class="alt" target="_blank" rel="noopener noreferrer" hidden></a><a id="near" class="alt" target="_blank" rel="noopener noreferrer" hidden></a><button type="button" id="copy">Copy link</button></div>
@@ -56,6 +64,8 @@
 <li><b>Paste:</b> click the box above and press Ctrl+V. The important modifiers are already ticked with sensible minimum values.</li>
 <li><b>Search:</b> “Search on the trade site” opens the finished search. There you see what others ask for similar items.</li>
 </ol>
+<h2>Search for an item you don’t have yet</h2>
+<p>Click “Start from scratch” at the top and choose the item type. You then only see modifiers that can appear on this item, with their tiers. Tick what you want and open the finished search.</p>
 <h2>Tips</h2>
 <ul>
 <li><b>No results?</b> Click “Looser”. Each listing may then lack one value or have it lower, except required ones. Or lower the values further.</li>
@@ -83,6 +93,7 @@
 <footer class="band"><div class="in">
 <p>Unofficial fan tool, not affiliated with Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</p>
 <details><summary>Licenses</summary>
+<p>The list of modifiers possible on each item comes from the data of <a href="https://github.com/repoe-fork/poe2">RePoE (repoe-fork/poe2)</a>, also under the MIT License.</p>
 <p>The code of this page is licensed under the GPL 3. The German language data is partly derived from <a href="https://github.com/Kvan7/Exiled-Exchange-2">Exiled Exchange 2</a>:</p>
 <pre lang="en">MIT License
 

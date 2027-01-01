@@ -25,6 +25,11 @@ textarea.small{height:72px}
 button{cursor:pointer;font-weight:600;min-height:44px;padding:8px 18px}button:hover{background:var(--zone)}
 .opts{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end}
 .opts label{display:grid;gap:4px;font-size:14.5px}.opts select,.need select{min-height:44px}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.modes [aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+#choose{margin-bottom:18px}input[type=search]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:8px 12px;min-height:44px;width:min(100%,420px);display:block;margin:6px 0 18px}
+.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px clamp(18px,3vw,36px)}fieldset{border:0;margin:0;padding:0}legend{font-weight:700;padding:0;margin-bottom:6px}
+.sides fieldset>div{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 14px}.sides label{display:flex;gap:12px;align-items:flex-start;font-weight:400;padding:7px 0;white-space:pre-line;cursor:pointer}
+.sides small{display:block;color:var(--soft);font-size:14px}.sides p{margin:10px 0}.tier{margin:2px 0 4px 32px;max-width:calc(100% - 32px);font-size:15px;min-height:40px;padding:5px 10px}
 .msg{background:var(--zone);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:18px 0 0}
 #info{color:var(--soft);margin-bottom:.8em}#name{margin-bottom:.2em}#baseBox input{vertical-align:-4px;margin:0 8px 0 0}
 table{width:100%;border-collapse:collapse;margin:4px 0 18px}
@@ -46,7 +51,7 @@ input[type=number]{width:100px;font-variant-numeric:tabular-nums}
 .zone ol li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;line-height:32px;border-radius:50%;background:var(--brand);color:#fff;text-align:center;font-weight:700}
 pre{white-space:pre-wrap;font-size:13px;max-width:80ch}footer{font-size:14.5px;color:var(--soft)}
 @media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:640px){.sides{grid-template-columns:minmax(0,1fr)}.sides fieldset>div{max-height:300px}.modes button{flex:1}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 tbody tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
 td{border:0;padding:2px 0;width:auto!important}td:first-child{grid-column:1/-1}
 td[data-l]::before{content:attr(data-l);display:block;font-size:14px;color:var(--soft)}input[type=number]{width:100%}
