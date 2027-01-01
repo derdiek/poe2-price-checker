@@ -29,5 +29,5 @@ n = {scan._norm(x): x for x in ids}; near = lambda s: scan._exact(scan._norm(s),
 assert near("Greater Jeweler's Orb") == "Greater Jeweller's Orb" and near("Lesser Jeweller's Orb") == "Lesser Jeweller's Orb" and near("Great Jeweller's Orb") is None
 p.traded = {ids["Orb of Alchemy"]: ("chaos", 20.0), ids["Divine Orb"]: ("chaos", 1 / 18.26), ids["Chaos Orb"]: ("exalted", 1.0), ids["Exalted Orb"]: ("divine", 331.0), ids["Regal Orb"]: ("unbekannt", 4.0)}; p.data = {"exalted": 1.0, "chaos": 18.0}
 assert [p.ratio(x) for x in ("Orb of Alchemy", "Divine Orb", "Chaos Orb", "Exalted Orb", "Regal Orb", "Vaal Orb")] == [
-    ("0,9 ex", "20 : 1 chaos", "chaos"), ("18,3 chaos", "", "chaos"), ("1 ex", "", "exalted"), ("331 : 1 div", "", "divine"), ("4 : 1 unbekannt", "", "unbekannt"), None]
+    ("0,9 ex", "20 : 1 chaos", "chaos"), ("329 ex", "18,3 chaos", "chaos"), ("1 ex", "", "exalted"), ("331 : 1 div", "", "divine"), ("4 : 1 unbekannt", "", "unbekannt"), None]
 print("Exchange-Prüfung bestanden:", len(want), "Items, drei Auflösungen")

@@ -709,18 +709,16 @@ class Prices:
 
     def ratio(self, name):
         """Was ein Stück im Currency Exchange einbringt -> ("0,222 ex", "81,5 : 1 chaos", "chaos") oder None.
-        Gehandelt wird in der Währung mit dem meisten Umsatz. Ist ein Stück weniger als eine davon wert, steht der Erlös
-        in Exalted da und das Tauschverhältnis daneben."""
+        Der Erlös steht immer in Exalted, daneben der Preis in der Währung mit dem meisten Umsatz."""
         hit = self.traded.get(self.ids.get(name))
         if not hit:
             return None
         cur, per = hit
-        if per <= 1.005:
-            return fmt_price(1 / per, cur), "", cur
-        pair, ex = f"{_fmt(per)} : 1 {SHORT.get(cur, cur)}", self.to_ex(1 / per, cur)
+        pair = f"{_fmt(per)} : 1 {SHORT.get(cur, cur)}" if per > 1.005 else fmt_price(1 / per, cur)
+        ex = self.to_ex(1 / per, cur)
         if ex is None or self.ids.get(name) == "exalted":       # ein Exalted ist immer 1 ex, da sagt nur das Verhältnis etwas
             return pair, "", cur
-        return fmt_price(ex, "exalted"), pair, cur
+        return fmt_price(ex, "exalted"), "" if cur == "exalted" and per <= 1.005 else pair, cur
 
     def is_thin(self, name):
         return self.ids.get(name) in self.thin
