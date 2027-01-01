@@ -17,6 +17,6 @@ for f in [R/"main.pyw", *(f for f in (R/"pricecheck").glob("*.py") if f.name != 
     for n in ast.walk(tree):
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in inside | docs and n.value not in EN and re.search(r"[äöüßÄÖÜ]| (der|die|das|ist|nicht|kein|und) ", n.value): bad.append((f.name, n.lineno, "ohne t()", n.value))
 bad += [("EN", 0, "Platzhalter", k) for k, v in EN.items() if set(re.findall(r"{\w+}", k)) != set(re.findall(r"{\w+}", v))]
-late = [*app.STATUS, *(v[0] for v in app.VERDICT.values()), *(v[0] for v in app.SURE.values()), *item.PROP_LABEL.values()]
+late = [*app.STATUS, *(v[0] for v in app.VERDICT.values()), *(v[0] for v in app.SURE.values()), *app.UPDATE_ERROR.values(), *item.PROP_LABEL.values()]
 bad += [("spät", 0, "fehlt", s) for s in late if s not in EN and s not in ("Runic Ward", "Spirit")]
 print(len(used), "Texte,", "Probleme:", bad)

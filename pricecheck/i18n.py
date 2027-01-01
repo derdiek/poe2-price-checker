@@ -3,6 +3,15 @@ import ctypes
 
 EN = {
     # Hauptfenster
+    "Version {v}": "Version {v}", "aktuell": "up to date", "Version {v} ist da (du hast {own})": "Version {v} is out (you have {own})",
+    "Nach Updates suchen": "Check for updates", "Jetzt aktualisieren": "Update now", "Downloadseite öffnen": "Open download page",
+    "Automatisch nach Updates suchen": "Check for updates automatically",
+    "suche …": "checking …", "lade {n} %": "loading {n}%", "starte neu …": "restarting …",
+    "Die Suche nach Updates hat nicht geklappt. Versuch es später noch einmal.": "Checking for updates failed. Please try again later.",
+    "Der Download hat nicht geklappt. Versuch es später noch einmal.": "The download failed. Please try again later.",
+    "Die geladene Datei ist unvollständig oder verändert. Es wurde nichts installiert.": "The downloaded file is incomplete or changed. Nothing was installed.",
+    "In den Ordner des Tools kann nicht geschrieben werden. Lade die neue Version bitte von Hand.": "The tool's folder is not writable. Please download the new version yourself.",
+    "Die neue Version startet nicht. Du benutzt weiter die bisherige.": "The new version does not start. You keep using the current one.",
     "Liga": "League", "Taste": "Hotkey", "Sprache": "Language",
     "Verschrotten unter (ex)": "Scrap below (ex)",
     "Noch etwa 1 Prüfung frei, danach Pause ({t}).": "About 1 check left, then a break ({t}).",

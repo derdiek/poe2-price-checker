@@ -4,7 +4,8 @@ Free price checker for Path of Exile 2 on Windows. Point at an item, press Ctrl+
 
 - **Download and guide:** https://derdiek.de/poe2/en/price-checker/ (deutsch: https://derdiek.de/poe2/price-checker/)
 - **What it does:** copies the item under the mouse, reads the screen once per key press, and gets prices from pathofexile.com
-  and poe.ninja. It does not read the game's memory and sends nothing to derdiek.de.
+  and poe.ninja. It does not read the game's memory and sends no item data to derdiek.de. It only asks there for new versions
+  (can be turned off) and downloads an update when you click the button.
 - **Run it from source:** Python 3.11 or newer on Windows, no extra packages. Double-click `start.bat`.
 - **Build the exe yourself:** `build.bat` (uses PyInstaller).
 

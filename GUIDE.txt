@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.44 (test version)
+PoE2 Price Checker 0.9.45 (test version)
 
 START
-1. Run PoE2PriceChecker-0.9.44.exe. No installation or login needed.
+1. Run PoE2PriceChecker.exe. No installation or login needed.
    The file is not signed, so Windows may show a SmartScreen warning.
    Please download it from derdiek.de only.
 2. Choose your league and, if needed, the language (Deutsch/English).
@@ -64,6 +64,9 @@ GOOD TO KNOW
   "Try now" checks whether it already answers again.
   "Precautionary pause": the tool waits by itself to avoid such a lock.
 - Locks are recorded in limit.log in the settings folder (no item data), useful for bug reports.
+- Updates: the bottom of the main window shows your version and, if there is a new one, what has changed. "Update now" downloads it
+  from derdiek.de, checks the file, replaces the exe and restarts the tool. Your settings are kept.
+  It checks at startup and then once a day. You can turn that off there. Nothing is installed unless you click.
 - Settings are stored in %LOCALAPPDATA%\PoE2PriceChecker. To remove the tool, delete the exe and this folder.
 
 Not an official tool, not affiliated with Grinding Gear Games.

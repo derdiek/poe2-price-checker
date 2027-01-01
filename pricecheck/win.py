@@ -396,15 +396,22 @@ class HotkeyThread(threading.Thread):
             u32.UnregisterHotKey(None, i)
 
 
-def single_instance():
-    """Auch die alten Namen (bis 0.9.5) belegen, sonst reagieren mehrere Versionen auf dieselbe Taste."""
+def single_instance(wait=0):
+    """Nach einem Update bis zu wait Sekunden warten, bis die alte Version zu ist.
+    Auch die alten Namen (bis 0.9.5) belegen, sonst reagieren mehrere Versionen auf dieselbe Taste."""
     global _mutexes
-    _mutexes, free = [], True
-    for name in ("PoE2PriceChecker", "PoE2PriceCheck", "PoE2Preischeck"):
-        ctypes.set_last_error(0)
-        _mutexes.append(k32.CreateMutexW(None, False, name + os.environ.get("PRICECHECK_INSTANCE", "")))
-        free = free and ctypes.get_last_error() != 183
-    return free
+    end = time.monotonic() + wait
+    while True:
+        _mutexes, free = [], True
+        for name in ("PoE2PriceChecker", "PoE2PriceCheck", "PoE2Preischeck"):
+            ctypes.set_last_error(0)
+            _mutexes.append(k32.CreateMutexW(None, False, name + os.environ.get("PRICECHECK_INSTANCE", "")))
+            free = free and ctypes.get_last_error() != 183
+        if free or time.monotonic() >= end:
+            return free
+        for m in _mutexes:              # sonst hielte das Warten selbst die Namen belegt
+            k32.CloseHandle(m)
+        time.sleep(.3)
 
 
 def message(text):

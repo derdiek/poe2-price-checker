@@ -8,16 +8,21 @@ import webbrowser
 from datetime import datetime
 from tkinter import ttk
 
-from . import compare as cmp, i18n, scan, trade, win
+from . import compare as cmp, i18n, scan, trade, update, win
 from .german import is_german
 from .i18n import decimal, t
 from .item import PROP_LABEL, ParseError, Parser
 from .paths import DATA
+from .version import VERSION
 
 CONFIG = DATA / "config.json"
 DEFAULTS = {"league": "", "hotkey": "Ctrl+E", "discount": 10, "status": "securable", "base_only": False,
-            "scrap_below": 1.0, "close": "time", "hide_after": 3.0, "language": "", "positions": {}, "config_version": 2}
+            "scrap_below": 1.0, "close": "time", "hide_after": 3.0, "updates": True, "language": "", "positions": {}, "config_version": 2}
 STATUS = {"Sofortkauf": "securable", "Sofortkauf + Handel": "available", "Alle (auch offline)": "any"}
+UPDATE_ERROR = {"net": "Der Download hat nicht geklappt. Versuch es später noch einmal.",
+                "damaged": "Die geladene Datei ist unvollständig oder verändert. Es wurde nichts installiert.",
+                "folder": "In den Ordner des Tools kann nicht geschrieben werden. Lade die neue Version bitte von Hand.",
+                "start": "Die neue Version startet nicht. Du benutzt weiter die bisherige."}
 DISCOUNTS = (0, 5, 10, 15, 20, 25, 30, 40, 50)
 
 BG, PANEL, LINE = "#15130f", "#1f1c16", "#3a3428"
@@ -105,6 +110,8 @@ class App:
         self.parser = self.client = self.prices = None
         self.job = self.counter = 0     # job: angezeigte Prüfung
         self.timer = None
+        self.news = self.news_error = None      # Antwort zur neuesten Version, Meldung
+        self.news_busy = ""
         self.item = None
         self.history = []            # zuletzt geprüfte Items, neuestes zuerst
         self.root = tk.Tk()
@@ -130,6 +137,8 @@ class App:
         self.found, self.searching = ([], None, None), ""
         self._tick()
         self._watch()
+        if hotkeys:
+            self.root.after(3000, self._auto_update)
 
     def _hotkeys(self):
         return [(self.cfg["hotkey"], self._hotkey)]
@@ -227,6 +236,9 @@ class App:
         self.status.grid(row=11, column=0, columnspan=2, sticky="w")
         self.quota = label(r, "", DIM, wrap=330)
         self.quota.grid(row=12, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.news_box = tk.Frame(r, bg=BG)
+        self.news_box.grid(row=13, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self._show_update()
         r.protocol("WM_DELETE_WINDOW", self.quit)
         p = self.cfg["positions"].get("main")
         if place and p and win.on_screen(p[0] + 60, p[1] + 20):
@@ -236,6 +248,109 @@ class App:
     def _hint(self):
         self.hint.config(text=t("Im Spiel {key}: Maus auf dem Item oder im Remnant.\nEsc schließt die Anzeige.",
                                 key=self.cfg["hotkey"]))
+
+    # ---------- Version und Updates ----------
+    def _show_update(self):
+        box, new = self.news_box, self.news and self.news["new"]
+        for w in box.winfo_children():
+            w.destroy()
+        box.columnconfigure(0, weight=1)
+        tk.Frame(box, bg=LINE, height=1).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
+        text, color = t("Version {v}", v=VERSION), DIM
+        if new:
+            text, color = t("Version {v} ist da (du hast {own})", v=self.news["version"], own=VERSION), GOLD
+        elif self.news:
+            text += " · " + t("aktuell")
+        label(box, text, color, 10, bool(new)).grid(row=1, column=0, sticky="w")
+        if self.news_busy:
+            self.news_part = label(box, self.news_busy, TEXT)
+            self.news_part.grid(row=1, column=1, sticky="e")
+        elif not new:
+            button(box, t("Nach Updates suchen"), lambda: self.look_for_update(True)).grid(row=1, column=1, sticky="e")
+        row = 2
+        if new:
+            lines = []
+            for version, texts in self.news["notes"]:
+                if len(self.news["notes"]) > 1:
+                    lines.append(version)
+                lines += ["• " + x for x in texts[i18n.lang]]
+            if lines:
+                label(box, "\n".join(lines), TEXT, 9, wrap=330).grid(row=row, column=0, columnspan=2, sticky="w", pady=(4, 0))
+                row += 1
+            if not self.news_busy:
+                text = t("Jetzt aktualisieren") if update.can_replace() else t("Downloadseite öffnen")
+                button(box, text, self.start_update).grid(row=row, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+                row += 1
+        if self.news_error:
+            label(box, t(self.news_error), WARN, 9, wrap=330).grid(row=row, column=0, columnspan=2, sticky="w", pady=(4, 0))
+            row += 1
+            if new and update.can_replace() and not self.news_busy:
+                button(box, t("Downloadseite öffnen"), self._download_page).grid(row=row, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+                row += 1
+        self.auto = tk.BooleanVar(value=self.cfg["updates"])
+        check(box, t("Automatisch nach Updates suchen"), self.auto, self._auto_changed, DIM).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+    def _auto_changed(self):
+        self.cfg["updates"] = self.auto.get()
+        self.save()
+
+    def _auto_update(self):
+        """Nach dem Start und danach einmal am Tag. Installiert wird nur auf Knopfdruck."""
+        self.root.after(86_400_000, self._auto_update)
+        if self.cfg["updates"]:
+            self.look_for_update(False)
+
+    def look_for_update(self, asked):
+        if self.news_busy:
+            return
+        self.news_busy, self.news_error = t("suche …"), None
+        self._show_update()
+
+        def work():
+            try:
+                news, error = update.check(), None
+            except Exception:           # kein Netz, Seite nicht erreichbar, unbrauchbare Antwort
+                news, error = None, "Die Suche nach Updates hat nicht geklappt. Versuch es später noch einmal."
+            self.post(done, news, error)
+
+        def done(news, error):
+            self.news_busy, self.news = "", news or self.news
+            self.news_error = error if asked else None
+            self._show_update()
+        threading.Thread(target=work, daemon=True).start()
+
+    def _download_page(self):
+        webbrowser.open(update.SITE + ("price-checker/" if i18n.lang == "de" else "en/price-checker/"))
+
+    def start_update(self):
+        if not update.can_replace():
+            return self._download_page()
+        if self.news_busy:
+            return
+        self.news_busy, self.news_error, news = t("lade {n} %", n=0), None, self.news
+        self._show_update()
+        shown = [0]
+
+        def progress(part):
+            if (n := int(part * 100)) > shown[0]:
+                shown[0] = n
+                self.post(lambda: self.news_part.config(text=t("lade {n} %", n=n)))
+
+        def work():
+            try:
+                data = update.download(news, progress)
+                self.post(lambda: self.news_part.config(text=t("starte neu …")))
+                update.install(data)
+            except Exception as e:
+                code = str(e) if isinstance(e, update.UpdateError) else "net"
+                return self.post(failed, UPDATE_ERROR.get(code, UPDATE_ERROR["net"]))
+            self.post(self.quit)
+
+        def failed(text):
+            self.news_busy, self.news_error = "", text
+            self._show_update()
+        threading.Thread(target=work, daemon=True).start()
 
     def _language_changed(self):
         """Fenster in der neuen Sprache neu aufbauen. Laufende Ergebnisse verfallen."""

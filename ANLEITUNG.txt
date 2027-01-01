@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.44 (Testversion)
+PoE2 Price Checker 0.9.45 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.44.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
@@ -63,6 +63,9 @@ GUT ZU WISSEN
   Mit "Jetzt versuchen" prüfst du, ob sie schon früher wieder antwortet.
   "Vorsorgliche Pause": Das Tool wartet selbst, damit es nicht zur Sperre kommt.
 - Sperren stehen in limit.log im Einstellungsordner (ohne Item-Daten), hilfreich für Fehlerberichte.
+- Updates: Unten im Hauptfenster stehen deine Version und, falls es eine neue gibt, die Neuigkeiten. "Jetzt aktualisieren" lädt sie
+  von derdiek.de, prüft die Datei, ersetzt die exe und startet das Tool neu. Einstellungen bleiben erhalten.
+  Gesucht wird beim Start und danach einmal am Tag. Das kannst du dort abschalten. Installiert wird nur, wenn du klickst.
 - Einstellungen liegen in %LOCALAPPDATA%\PoE2PriceChecker. Zum Entfernen exe und diesen Ordner löschen.
 
 Kein offizielles Tool, nicht mit Grinding Gear Games verbunden.

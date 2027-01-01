@@ -1,0 +1,14 @@
+[
+ {"version": "0.9.45",
+  "de": ["Version und Updates stehen im Hauptfenster, mit kurzen Neuigkeiten", "Updates lassen sich mit einem Klick installieren"],
+  "en": ["The main window shows your version and new updates with short patch notes", "Install updates with one click"]},
+ {"version": "0.9.44",
+  "de": ["Zufällig gewählte Modifier werden erkannt und gesucht, z. B. die Affinities auf Pale Sovereign's Demand"],
+  "en": ["Randomly chosen modifiers are recognized and searched, e.g. the affinities on Pale Sovereign's Demand"]},
+ {"version": "0.9.43",
+  "de": ["Die Farbe der Angebote zeigt, wie viele gesuchte Werte passen. Danach wird auch sortiert"],
+  "en": ["Listing colors show how many of the searched values match, and the list is sorted by that"]},
+ {"version": "0.9.42",
+  "de": ["Waffen und Rüstungen werden mit Angeboten verglichen, die ähnliche DPS oder Abwehrwerte haben"],
+  "en": ["Weapons and armour are compared with listings that have similar DPS or defences"]}
+]
