@@ -107,6 +107,7 @@ class App:
         self.overlay = Overlay(self)
         self.prices_win = PriceList(self)
         self.tags = Tags(self)
+        self.busy = Busy(self)
         self.ocr = scan.Ocr()
         self.hot = None
         if hotkeys:
@@ -380,6 +381,7 @@ class App:
                              log=self.client.limiter.log if self.client else lambda s: None)
         if text:
             is_item.set()
+            self.post(self.busy.hide)
             self.post(self.check_text, text, (rect, cur, hwnd))
         decided.set()
 
@@ -387,30 +389,35 @@ class App:
         """Läuft im Hotkey-Thread: erst eigene Fenster ausblenden, dann Bildschirm lesen."""
         rect, cur = win.window_rect(hwnd), win.cursor()
         gone = threading.Event()
-        self.post(lambda: (self._close(), self.root.update_idletasks(), gone.set()))
+        self.post(lambda: (self._close(), self.busy.show(cur), self.root.update_idletasks(), gone.set()))
         threading.Thread(target=self._scan, args=(hwnd, rect, cur, gone, decided, is_item, rewards), daemon=True).start()
 
     def _scan(self, hwnd, rect, cur, gone, decided=None, is_item=None, rewards=None):
         gone.wait(1)
         time.sleep(0.06)
         try:
-            lines = self.ocr.read(*rect)
-            prices = self.prices
+            lines, prices = self.ocr.read(*rect, 1.0), self.prices          # erst schnell: reicht für das Exchange-Fenster
             if not prices:
                 raise scan.ScanError(t("Kurse werden noch geladen."))
+            self.post(self.busy.step, 0.5)
             gems = self.parser.gems
             gem = None
-            if isinstance(lines, scan.Lines):
-                spots, pitch = scan.exchange(lines, prices.ids, self.parser.german.items)
+            for fine in (False, True):
+                if fine:
+                    lines = self.ocr.read(0, 0, rect[2] - rect[0], rect[3] - rect[1], 1.6, True)
+                    self.post(self.busy.step, 0.8)
+                spots, pitch = scan.read_exchange(self.ocr, rect, lines, prices.ids, self.parser.german.items) if isinstance(lines, scan.Lines) else ([], 0)
                 if spots:                           # Currency Exchange: Preise direkt an die Items schreiben
                     if rewards:
                         rewards.set()
                     if decided and decided.wait(3) and is_item.is_set():
                         return
+                    self.post(self.busy.step, 0.9)
                     if not prices.ready(12):
                         raise scan.ScanError(t("Kurse werden noch geladen."))
                     self.post(self.tags.show, spots, pitch, prices, rect, hwnd)
                     return
+            if isinstance(lines, scan.Lines):
                 gem = scan.hovered_gem(lines, (cur[0] - rect[0], cur[1] - rect[1]), gems, self.parser.german.items)
             hits, local = (scan.find_items(lines, prices.ids, g, gems) for g in (None, self.parser.german.items))
             if rewards and (local or gem):
@@ -428,12 +435,14 @@ class App:
             self.found = found, prices, (rect, cur, hwnd)
             self.looking, self.searching = bool(self.unpriced()), ""
             shown = threading.Event()
-            self.post(lambda f=self.found: (self.prices_win.show_scan(*f), shown.set()))
+            self.post(lambda f=self.found: (self.busy.hide(), self.prices_win.show_scan(*f), shown.set()))
             shown.wait(3)
             self._offers(self.scan_no, False, gem and gem[0])
         except Exception as e:
             self.post(self.set_status, t("Scan fehlgeschlagen: {e}", e=e), True)
             self.post(self.prices_win.show_scan, None, self.prices, (rect, cur, hwnd), str(e))
+        finally:
+            self.post(self.busy.hide)
 
     def _aged(self):
         """Belohnungen des letzten Scans, die weder Kurs noch aktuellen Marktpreis haben -> [(Name, alter Preis)]"""
@@ -1324,6 +1333,64 @@ class Overlay(Movable):
                     self.show_error(t("Ungültige Zahl bei: {m}", m=m.shown or t(m.text)))
                     return
         self.app.search(exact=not again)
+
+
+class Busy:
+    """Kleiner Balken an der Maus, solange der Bildschirm gelesen wird. Auf der Aufnahme selbst ist er unsichtbar."""
+    WIDTH = 150
+
+    def __init__(self, app):
+        self.app, self.visible = app, False
+        w = self.win = tk.Toplevel(app.root, bg=GOLD)
+        w.withdraw()
+        w.overrideredirect(True)
+        w.attributes("-topmost", True, "-alpha", 0.98)      # ohne Deckkraft zeichnet Windows ein durchklickbares Fenster nicht
+        b = tk.Frame(w, bg=BG, padx=10, pady=7)
+        b.pack(padx=1, pady=1)
+        self.text = label(b, "", TEXT, 9)
+        self.text.pack(anchor="w")
+        back = tk.Frame(b, bg=LINE, width=self.WIDTH, height=5)
+        back.pack(pady=(5, 0))
+        self.bar = tk.Frame(back, bg=GOLD, height=5)
+        w.update_idletasks()
+        self.ok = self._style()
+
+    def _style(self):
+        hwnd = win.toplevel_hwnd(self.win.winfo_id())
+        win.never_activate(hwnd)
+        return win.hide_from_capture(hwnd)
+
+    def show(self, cur):
+        if not self.ok:                                 # älteres Windows: der Balken würde mitgelesen
+            return
+        self.text.config(text=t("Lese Bildschirm …"))
+        self.goal = self.part = 0.0
+        self.step(0.35)
+        self.win.geometry(f"+{cur[0] + 22}+{cur[1] + 22}")
+        before = win.foreground()
+        self.win.deiconify()
+        self.win.lift()
+        self.win.update_idletasks()
+        self._style()
+        if before and win.foreground() != before:
+            win.focus(before)
+        self.visible = True
+        self._move()
+
+    def step(self, goal):
+        self.goal = goal
+
+    def _move(self):
+        """Läuft auf die erreichte Stufe zu, damit man sieht, dass etwas passiert."""
+        if self.visible:
+            self.part += (self.goal - self.part) * 0.2
+            self.bar.place(x=0, y=0, width=max(1, round(self.WIDTH * self.part)))
+            self.win.after(25, self._move)
+
+    def hide(self):
+        if self.visible:
+            self.visible = False
+            self.win.withdraw()
 
 
 class Tags:

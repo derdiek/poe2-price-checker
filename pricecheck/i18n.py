@@ -52,6 +52,7 @@ EN = {
     "Bereit, die Trade-Seite ist wieder frei.": "Ready, the trade site is available again.",
     "Daten werden noch geladen, bitte gleich noch einmal.": "Data is still loading, please try again in a moment.",
     "Kurse werden noch geladen.": "Rates are still loading.",
+    "Lese Bildschirm …": "Reading the screen …",
     "Kurse von {time}": "Rates from {time}",
     "Currency Exchange: {n} Preise eingeblendet.": "Currency Exchange: {n} prices shown.",
     "Scan fehlgeschlagen: {e}": "Scan failed: {e}",

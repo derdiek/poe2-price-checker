@@ -173,6 +173,11 @@ def never_activate(hwnd):
     u32.SetWindowLongW(w.HWND(hwnd), -20, u32.GetWindowLongW(w.HWND(hwnd), -20) | 0x08000000 | 0x20 | 0x80000)
 
 
+def hide_from_capture(hwnd):
+    """Fenster ist auf Bildschirmaufnahmen unsichtbar (ab Windows 10 2004). -> ob es geklappt hat"""
+    return bool(u32.SetWindowDisplayAffinity(w.HWND(hwnd), 0x11))
+
+
 def toplevel_hwnd(widget_id):
     return u32.GetAncestor(widget_id, 2)
 

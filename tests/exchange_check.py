@@ -15,13 +15,13 @@ grid = [("Orb of Augmentation", "Greater Orb of Augmentation", "Perfect Orb of A
 bottoms = (143, 206, 269, 332, 395, 503, 611, 674, 782, 845, 953)
 want = {n: (610 + 297 * c, b) for row, b in zip(grid, bottoms) for c, n in enumerate(row)}
 for s in (1, 0.6, 1.4):                                     # andere Auflösungen
-    raw = [{**l, **{k: l[k] * s for k in "xyh"}} for l in d["lines"]]
+    raw = [{**l, **{k: l[k] * s for k in "xyh"}, "w": [[w[0], *(v * s for v in w[1:])] for w in l["w"]]} for l in d["lines"]]
     for g in (None, G):
-        got, pitch = run(raw, d["scale"], g)
+        got, pitch, left = run(raw, d["scale"], g)
         assert sorted(n for n, _, _ in got) == sorted(want), (s, set(want) ^ {n for n, _, _ in got})
         for n, x, y in got: assert abs(x - want[n][0] * s) < 6 * s and abs(y - want[n][1] * s) < 5 * s, (s, n, x, y, want[n])
 few = [l for l in d["lines"] if l["x"] < 300 or l["t"] in ("Vaal Orb", "Orb of Chance")]
-got, _ = run(few, d["scale"]); assert [(n, abs(x - 610) < 8) for n, x, _ in got] == [("Vaal Orb", True), ("Orb of Chance", True)], got
+got, *_ = run(few, d["scale"]); assert [(n, abs(x - 610) < 8) for n, x, _ in got] == [("Vaal Orb", True), ("Orb of Chance", True)], got
 assert run([l for l in few if l["x"] > 300], d["scale"])[0] == [], "zwei Namen ohne das Fenster sind kein Exchange"
 for f in ("remnant_gems", "remnant_hover"):
     r = json.loads((R / f"tests/{f}.json").read_text("utf8")); assert run(r["lines"], r.get("scale", 1.6))[0] == [], f

@@ -32,14 +32,15 @@ class Ocr:
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf8",
                 creationflags=subprocess.CREATE_NO_WINDOW)
 
-    def read(self, left, top, right, bottom):
+    def read(self, left, top, right, bottom, factor=1.6, again=False):
+        """again: einen Ausschnitt der letzten Aufnahme noch einmal lesen, Koordinaten darin statt auf dem Bildschirm."""
         with self.lock:
             self.start()
             proc = self.proc
             guard = threading.Timer(20, proc.kill)
             guard.start()
             try:
-                proc.stdin.write(f"{left} {top} {right - left} {bottom - top}\n")
+                proc.stdin.write(f"{'alt' if again else 'neu'} {left} {top} {right - left} {bottom - top} {factor:.3f}\n")
                 proc.stdin.flush()
                 line = proc.stdout.readline()
             except OSError:
@@ -168,7 +169,6 @@ def find_items(lines, ids, german=None, gems=()):
 # Links im Fenster stehen die Gruppen untereinander. Sie verraten es auch dann, wenn man nur wenige Items besitzt.
 SIDEBAR = {"all", "owned", "popular", "currency", "essences", "delirium", "breach", "abyss", "atziri's temple", "fragments", "runes", "ritual",
            "soul cores", "idols", "uncut gems", "expedition", "gems", "verisium", "forgemarks"}
-COUNT = re.compile(r"^[\dIil|][\dIil|/,.]*\s+(?=[^\W\d])")          # Stückzahl am Symbol, oft falsch gelesen: "2i Greater Orb of"
 GRADE = {"lesser", "greater", "perfect", "ancient", "geringere", "geringerer", "grossere", "grosserer", "perfekte", "perfekter"}
 
 
@@ -182,46 +182,80 @@ def _exact(text, names, keys):
     return None
 
 
+def _pieces(lines):
+    """Zusammenhängende Wörter mit Position. Große Lücken trennen: Stückzahl, Name und das nächste Feld landen sonst in einer Zeile."""
+    out = []
+    for l in lines.raw:
+        row = []
+        for w in l.get("w") or [[l["t"], l["x"], l["y"], 0, l["h"]]]:
+            if row and w[1] - row[-1][1] - row[-1][3] > max(w[4], row[-1][4]):
+                out.append(row)
+                row = []
+            row.append(w)
+        out.append(row)
+    return out
+
+
+def _mid(values):
+    return sorted(values)[len(values) // 2]
+
+
 def exchange(lines, ids, german=None):
-    """Auswahlfenster des Currency Exchange -> [(Name, rechter Rand, unterer Rand des Felds)] in Bildpunkten und der Spaltenabstand,
-    oder ([], 0), wenn es nicht zu sehen ist. Die Maße der Felder folgen aus dem Abstand der Spalten."""
+    """Auswahlfenster des Currency Exchange -> [(Name, rechter Rand, unterer Rand des Felds)] in Bildpunkten, der Spaltenabstand und der
+    linke Rand des Fensters, oder ([], 0, 0), wenn es nicht zu sehen ist. Die Maße der Felder folgen aus dem Abstand der Spalten."""
     names = {_norm(de): en for de, en in (german or {}).items() if en in ids}
     names.update({_norm(n): n for n in ids if n})
     keys = list(names)
-    pieces = []
-    for l in lines.raw:
-        m = COUNT.match(l["t"])
-        # Steht die Stückzahl mit davor, beginnt das Stück am Rand des Felds statt am Namen
-        pieces.append({"t": _norm(l["t"][m.end():] if m else l["t"]), "x": None if m else l["x"], "left": l["x"], "y": l["y"] + l["h"] / 2, "h": l["h"]})
-    side = sorted(p["left"] for p in pieces if p["t"] in SIDEBAR)
-    side_x = side[len(side) // 2] if side else 0
+    # Am Anfang kann ein Krümel vom Symbol oder die Stückzahl kleben, deshalb auch ohne die ersten Wörter probieren
+    starts = [[(_norm(" ".join(w[0] for w in row[k:])), row[k][1], _mid([w[2] + w[4] / 2 for w in row[k:]]), _mid([w[4] for w in row[k:]]))
+               for k in range(min(3, len(row)))] for row in _pieces(lines)]
+    side = [s[0][1] for s in starts if s[0][0] in SIDEBAR]
+    side_x = _mid(side) if side else 0
     side = [x for x in side if abs(x - side_x) < 20 * lines.scale]
-    found = []
-    for p in pieces:
-        if len(p["t"]) < 5 or p["h"] > 60 * lines.scale:
-            continue
-        name, y, x = _exact(p["t"], names, keys), p["y"], p["x"]
-        if not name:                                        # lange Namen stehen in zwei Zeilen
-            for q in pieces:
-                if 0.7 * p["h"] < q["y"] - p["y"] < 2.1 * max(p["h"], q["h"]) and abs(q["left"] - p["left"]) < 5 * p["h"]:
-                    if name := _exact(p["t"] + " " + q["t"], names, keys):
-                        y, x = (p["y"] + q["y"]) / 2, x if q["x"] is None else q["x"]
-                        break
-        if name:
-            found.append((name, x, p["left"], y, p["h"]))
-    cols = []                                               # linke Kante der Namen je Spalte
-    for x in sorted(f[1] for f in found if f[1] is not None):
-        if cols and x - cols[-1][-1] < 20 * lines.scale:
-            cols[-1].append(x)
-        else:
-            cols.append([x])
-    cols = [sorted(c)[len(c) // 2] for c in cols]
-    if not cols or not (len(side) >= 6 or len(found) >= 6 and len(cols) >= 2):
-        return [], 0
-    gaps = [b - a for a, b in zip(cols, cols[1:])]
-    pitch = min(gaps) if gaps else (cols[0] - side_x) / 1.098 if len(side) >= 6 and cols[0] > side_x else 15.5 * found[0][4]
+    found, seconds = [], [s for row in starts for s in row if len(s[0]) > 2]
+
+    def read(text, *more):
+        return _exact(text, names, keys) if len(text) >= 5 else None
+    for row in starts:
+        hit = next(((n, x, y, h) for t, x, y, h in row if t in names and (n := names[t])), None)
+        if not hit:                                         # lange Namen stehen in zwei Zeilen
+            hit = next(((n, x, (y + y2) / 2, h) for near in (False, True) for t, x, y, h in row if len(t) > 2 for t2, x2, y2, h2 in seconds
+                        if 0.9 * h < y2 - y < 1.9 * max(h, h2) and abs(x2 - x) < 1.2 * h
+                        and (n := read(t + " " + t2) if near else names.get(t + " " + t2))), None)
+        if not hit:
+            hit = next(((n, x, y, h) for t, x, y, h in row if (n := read(t))), None)
+        if hit:
+            found.append(hit)
+    if not found or not (len(side) >= 6 or len(found) >= 6):
+        return [], 0, 0
+    size = _mid([f[3] for f in found])
+    gaps = [b - a for a in (f[1] for f in found) for b in (f[1] for f in found) if 11 * size < b - a < 21 * size]
+    if gaps:
+        pitch = _mid(gaps)
+    elif len(side) >= 6:                                    # nur eine Spalte belegt: Abstand zu den Gruppen links
+        pitch = (_mid([f[1] for f in found]) - side_x) / 1.098
+    else:
+        return [], 0, 0                                     # eine einzelne Spalte ohne das Fenster ist eine andere Liste
+    first = _mid([f[1] for f in found])
     out = []
-    for name, x, left, y, _ in found:
-        col = min(cols, key=lambda c: abs(c - (left + 0.187 * pitch if x is None else x)))
-        out.append((name, (col + 0.77 * pitch) / lines.scale, (y + 0.088 * pitch) / lines.scale))
-    return out, pitch / lines.scale
+    for name, x, y, _ in found:
+        col = first + round((x - first) / pitch) * pitch
+        if abs(x - col) < 0.15 * pitch:                     # sonst Text, der zufällig so heißt
+            out.append((name, (col + 0.77 * pitch) / lines.scale, (y + 0.088 * pitch) / lines.scale))
+    edge = _mid(side) if len(side) >= 6 else min(f[1] for f in found) - 1.1 * pitch
+    return out, pitch / lines.scale, max(0, (edge - 0.1 * pitch) / lines.scale)
+
+
+def read_exchange(ocr, rect, lines, ids, german=None):
+    """Exchange suchen und, wenn es da ist, nur das Fenster noch einmal in der besten Größe lesen: das findet, was im Gesamtbild fehlte."""
+    spots, pitch, left = exchange(lines, ids, german)
+    if not spots:
+        return [], 0
+    width, height = rect[2] - rect[0], rect[3] - rect[1]
+    left = int(left)
+    close = ocr.read(left, 0, min(width, int(left + 4.3 * pitch)), height, max(1.0, min(2.2, 475 / pitch)), True)
+    for name, x, y in exchange(close, ids, german)[0]:
+        x += left
+        near = [s for s in spots if abs(s[1] - x) < 0.3 * pitch and abs(s[2] - y) < 0.1 * pitch]
+        spots = [s for s in spots if s not in near] + [(name, x, y)]
+    return spots, pitch
