@@ -1,7 +1,7 @@
-PoE2 Price Checker 0.9.40 (Testversion)
+PoE2 Price Checker 0.9.41 (Testversion)
 
 START
-1. PoE2PriceChecker-0.9.40.exe starten. Installation und Anmeldung sind nicht nötig.
+1. PoE2PriceChecker-0.9.41.exe starten. Installation und Anmeldung sind nicht nötig.
    Die Datei ist nicht signiert. Windows zeigt deshalb eventuell eine SmartScreen-Warnung.
    Bitte nur von derdiek.de laden.
 2. Liga wählen, bei Bedarf die Sprache (Deutsch/English). Das kleine Fenster kann minimiert werden. Schließen beendet das Tool.
@@ -50,6 +50,7 @@ Unter "Zuletzt geprüft" zeigt der Tooltip die Werte deines eigenen Items.
 GUT ZU WISSEN
 - Gezeigt werden Angebotspreise, keine echten Verkaufspreise.
 - "Verschrotten" erscheint, wenn vergleichbare Items im Mittel unter 1 ex liegen. Die Grenze ist einstellbar.
+- Waffen: Haben die meisten Angebote viel mehr DPS als deine, sucht das Tool nach ähnlicher DPS. Die übrigen Modifier zählen dann weniger.
 - Sicherheit hoch/mittel/niedrig: wie verlässlich der Preis ist, mit Begründung.
 - "Kaum gehandelt": Der Kurs beruht auf sehr wenigen Verkäufen und ist unsicher.
 - Grau: seit über 3 Tagen unverkauft, also vermutlich zu teuer.

@@ -572,7 +572,7 @@ class App:
                     raise trade.TradeError(t("Weder Kurs noch Marktangebote gefunden.") + compare(near, prices))
                 done("result", r)
                 return
-            done("result", client.check(item, discount, opts, lambda s: done("busy", s)))
+            done("result", client.check(item, discount, opts, lambda s: done("busy", s), prices))
         except trade.RateLimited as e:
             done("limit", e)
         except trade.TradeError as e:
@@ -1276,6 +1276,8 @@ class Overlay(Movable):
         total = f"{r['total']}" if r["total"] < 10000 else t("über 10000")
         text = t("{n} Treffer, {desc}.", n=total, desc=r["desc"]) + " " + (
             t("Spanne der {n} günstigsten.", n=r.get("span", s["count"])) if r["total"] > r.get("span", s["count"]) else t("Spanne aller Angebote."))
+        if r.get("above"):
+            text += "\n" + t("Die meisten Vergleichswaffen haben viel mehr DPS. Deine ist vermutlich weniger wert.")
         if s["stale"]:
             text += "\n" + (t("{a} von {b} stehen seit über 3 Tagen, die Mitte zählt nur neuere.", a=s["stale"], b=s["count"])
                             if s["fresh_only"] else t("{a} von {b} stehen seit über 3 Tagen.", a=s["stale"], b=s["count"]))
@@ -1286,7 +1288,7 @@ class Overlay(Movable):
                              t=age(s["min"]))
         if r.get("saved"):
             text += "\n" + t("Gespeichertes Ergebnis von {time} Uhr, keine neue Suche.", time=f"{datetime.fromtimestamp(r['saved']):%H:%M}")
-        self.info.config(text=text, fg=WARN if s["warn"] or s["min_stale"] or r["relaxed"] else DIM)
+        self.info.config(text=text, fg=WARN if s["warn"] or s["min_stale"] or r["relaxed"] or r.get("above") else DIM)
         g = self.list
         g.columnconfigure(1, weight=1)
         for i, l in enumerate(r["listings"][:8]):
@@ -1296,7 +1298,8 @@ class Overlay(Movable):
             name = l["name"] if len(l["name"]) < 46 else l["name"][:44] + "…"
             cells.append(label(g, name, DIM if stale else TEXT, 9))
             cells[1].grid(row=i, column=1, sticky="ew", padx=10)
-            cells.append(label(g, f"ilvl {l['ilvl']}" if l["ilvl"] else "", DIM, 9))
+            dps = r.get("dps") and l.get("item") and cmp.properties(l["item"]).get(r["dps"])
+            cells.append(label(g, f"{dps:.0f} DPS" if dps else f"ilvl {l['ilvl']}" if l["ilvl"] else "", DIM, 9))
             cells[2].grid(row=i, column=2, sticky="e")
             cells.append(label(g, age(l), WARN if stale else DIM, 9))
             cells[3].grid(row=i, column=3, sticky="e", padx=(10, 0))

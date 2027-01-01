@@ -130,6 +130,9 @@ EN = {
     "Warte {t} auf die Trade-Seite …": "Waiting {t} for the trade site …", "Suche: {desc} …": "Searching: {desc} …",
     "Suche …": "Searching …", "Lade Angebote …": "Loading listings …",
     "nur {n} Treffer": "only {n} results", "1 Modifier fehlt": "1 modifier missing", "{n} Modifier fehlen": "{n} modifiers missing",
+    "ähnliche DPS, {desc}": "similar DPS, {desc}", "ähnliche DPS, Pflichtwerte dabei": "similar DPS, required values included",
+    "ähnliche DPS, übrige Modifier egal": "similar DPS, other modifiers ignored", "Vergleichswaffen stärker": "compared weapons are stronger",
+    "Die meisten Vergleichswaffen haben viel mehr DPS. Deine ist vermutlich weniger wert.": "Most of the compared weapons have much higher DPS. Yours is probably worth less.",
     "Preise streuen stark": "prices vary widely", "meist alte Angebote": "mostly old listings",
     # Items
     "Kein PoE2-Item erkannt. Das Spiel muss auf Deutsch oder Englisch laufen.":

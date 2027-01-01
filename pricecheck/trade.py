@@ -23,6 +23,8 @@ CACHE = DATA / "cache"
 SEED = Path(__file__).with_name("seed")
 MANY = 60            # ab so vielen Treffern lohnt eine strengere Suche
 ENOUGH = 3           # ab so vielen Treffern wird nicht weiter gelockert, jede Suche zählt gegen das Limit
+DPS = "dps", "pdps", "edps"
+NEAR = 1.35          # Waffen mit mehr als dem 1,35-Fachen der eigenen DPS gelten nicht mehr als vergleichbar
 MEMO = 900           # so lange gilt eine Antwort der Trade-Seite, das Ergebnis ist dann als gespeichert gekennzeichnet
 SHARED = (28, 300)   # Suchen und Abrufe zusammen: gesperrt wurde einmal nach rund 32 in 5 min, ohne dass ein Einzellimit voll war
 CONNECT, ANSWER = 4, 15     # Sekunden für Verbindung (je Adresse) und Antwort
@@ -394,7 +396,7 @@ class Client:
         return res
 
     # ---------- Suche ----------
-    def build_query(self, item, mods, need, discount, opts):
+    def build_query(self, item, mods, need, discount, opts, top=None):
         """mods: aktive Modifier, need: wie viele davon mindestens passen müssen."""
         f_type, f_misc, equip = {}, {}, {}
         q = {"status": {"option": opts.get("status", "securable")}, "stats": []}
@@ -429,7 +431,7 @@ class Client:
             b = m.manual if getattr(m, "manual", None) is not None else m.bound(discount)
             rng = {} if b is None else ({"max": b} if m.lower_better else {"min": b})
             if m.kind == "prop":
-                equip[m.prop] = rng
+                equip[m.prop] = {**rng, "max": top} if top and m.prop in DPS else rng
             else:
                 (must if m.key else stats).append([{"id": i, "value": rng} if rng else {"id": i} for i in m.ids])
         q["stats"] += [{"type": "count", "value": {"min": 1}, "filters": s} for s in must]
@@ -531,7 +533,37 @@ class Client:
                     raise
                 cuts.pop(0)()
 
-    def check(self, item, discount, opts, progress=lambda s: None):
+    def _near(self, item, steps, level, first, discount, opts, prices, progress):
+        """Sind die Vergleichswaffen viel stärker, Waffen mit ähnlicher DPS suchen und dafür bei den Modifiern großzügiger sein.
+        -> (Suche, Angebote, Stufe) oder None, wenn es keine gibt oder selbst die stärkeren billiger sind."""
+        main = next(m for m in steps[level][0] if m.prop in DPS)
+        keys = [m for m in steps[level][0] if m.key]
+        last = ([m for m in steps[level][0] if m.kind == "prop"] + keys, len(keys),
+                tr("ähnliche DPS, Pflichtwerte dabei") if keys else tr("ähnliche DPS, übrige Modifier egal"))
+        tries = [(mods, need, tr("ähnliche DPS, {desc}", desc=desc)) for mods, need, desc in steps[level + 1:][:1]] + [last]
+        found = None
+        for step in tries:
+            if self.limiter.wait_time("search") > 2:        # Zusatzsuche: dafür nicht warten lassen
+                break
+            progress(tr("Suche: {desc} …", desc=step[2]))
+            r = self._search_fitting(self.build_query(item, step[0], step[1], discount, opts, round(main.value * NEAR, 1)))
+            if r["result"]:
+                found = r, step
+            if r["total"] >= ENOUGH:
+                break
+        if not found or self.limiter.wait_time("fetch") > 2:
+            return None
+        r, step = found
+        near = self._fetch(r)
+        if not near:
+            return None
+        if prices:
+            strong, own = (prices.to_ex(x[0]["amount"], x[0]["currency"]) for x in (first, near))
+            if strong is not None and own is not None and strong < own:
+                return None                      # für weniger Geld gibt es schon eine stärkere: die ist der Maßstab
+        return r, near, step
+
+    def check(self, item, discount, opts, progress=lambda s: None, prices=None):
         with self.lock:
             steps, i = self.plan(item, opts.get("base_only", False))
             active = [m for m in item.mods if m.enabled]
@@ -581,8 +613,22 @@ class Client:
                 used = [m for m in used if m.key or m.kind == "prop"]          # die übrigen Werte waren egal
             progress(tr("Lade Angebote …"))
             listings = self._fetch(r) if r["result"] else []
-            return {"total": r["total"], "span": min(20, len(r["result"])), "listings": listings, "desc": desc, "relaxed": level > 0, "used": used,
-                    "missed": len([m for m in steps[level][0] or active if m.kind != "prop"]) - steps[level][1], "searches": len(tried),
+            full = len([m for m in steps[level][0] or active if m.kind != "prop"])
+            main = None if item.rarity == "Unique" else next((m for m in used if m.prop in DPS and m.value), None)
+            above, relaxed = False, level > 0
+            if main and listings and getattr(main, "manual", None) in (None, main.bound(discount)):      # eigene Vorgabe gilt
+                dps = sorted(compare.properties(l["item"]).get(main.prop, 0) for l in listings)
+                above = dps[len(dps) // 2] > main.value * NEAR
+            if above:
+                try:
+                    near = self._near(item, steps, level, listings, discount, opts, prices, progress)
+                except TradeError:
+                    near = None                  # das erste Ergebnis bleibt, mit Hinweis
+                if near:
+                    r, listings, (used, need, desc) = near
+                    above, relaxed = False, True
+            return {"total": r["total"], "span": min(20, len(r["result"])), "listings": listings, "desc": desc, "relaxed": relaxed, "used": used,
+                    "above": above, "dps": main and main.prop, "missed": full - need, "searches": len(tried),
                     "saved": self.oldest if not self.asked else None,       # ohne neue Anfrage beantwortet
                     "wanted": compare.snapshot(steps[level][0] or active, discount),
                     "url": f"{BASE}/trade2/search/poe2/{urllib.parse.quote(self.league)}/{urllib.parse.quote(r['id'])}"}
@@ -839,6 +885,9 @@ def confidence(result, summary, prices):
     if len(ex) >= 4 and ex[len(ex) * 3 // 4] > 4 * ex[len(ex) // 4]:
         points -= 1
         why.append(tr("Preise streuen stark"))
+    if result.get("above"):
+        points -= 2
+        why.append(tr("Vergleichswaffen stärker"))
     if summary["stale"] * 2 > summary["count"]:
         points -= 1
         why.append(tr("meist alte Angebote"))
