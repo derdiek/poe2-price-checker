@@ -2001,7 +2001,7 @@ class Finder:
     """Item-Suche, der linke Bereich des Hauptfensters: Item oder Itemart wählen oder ein kopiertes Item einfügen, nur gültige Modifier anhaken."""
     SIZE, SMALL = (820, 940), 700                  # passt mit Titel- und Taskleiste auf 1050 Pixel Höhe
     COLOR = {"normal": RARITY["Normal"], "unique": RARITY["Unique"], "gem": RARITY["Gem"], "currency": "#c8b98a"}
-    START = "Gib einen Namen ein oder wähle eine Itemart, dann stehen hier nur gültige Modifier. Einfügen kannst du ein kopiertes Item oder die Empfehlung aus einem Guide, als Text oder Bildausschnitt."
+    START = "Gib einen Namen ein oder wähle eine Itemart, dann stehen hier nur gültige Modifier."
     SIDE = {0: "Präfixe", 1: "Suffixe", 2: "Verderbte Modifier", 3: "Modifier"}
 
     def __init__(self, app):
@@ -2030,6 +2030,10 @@ class Finder:
         self.list.bind("<ButtonRelease-1>", lambda e: self._take())
         self.list.bind("<Return>", lambda e: self._take())
         label(w, t("Itemart")).grid(row=2, column=0, sticky="w", padx=(0, 12), pady=3)
+        self.hint = label(w, t("Strg+V: kopiertes Item oder Bild aus einem Guide einfügen (Bildausschnitt mit Win+Umschalt+S)") if win.SCREEN
+                          else t("Strg+V: kopiertes Item oder Text aus einem Guide einfügen"), DIM, 9)
+        self.hint.grid(row=1, column=1, sticky="w", pady=(0, 4))
+        self.hint.lower()                           # die Trefferliste liegt darüber
         kinds = tk.Frame(w, bg=BG)
         kinds.grid(row=2, column=1, sticky="ew", pady=3)
         kinds.columnconfigure((0, 1), weight=1, uniform="k")

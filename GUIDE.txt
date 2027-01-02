@@ -60,6 +60,7 @@ The left part of the main window also finds items you do not own:
 2. Only the chosen modifiers are listed below, and one or two popular ones are usually there already. "+ Add modifier" opens the list
    of the others the item can have. Popular ones have a ★ there. That selection is a judgement, not a statistic. Remove one with ✕.
    Use "Tier" to search for a specific tier, or "From" for your own minimum value.
+   "Possible" shows the full range, even when two modifiers with the same value add up.
    For uniques, the modifiers every copy has are already there. Raise only what matters to you, the rest is ignored.
 3. "Search prices" shows the ten cheapest offers right below. Click an offer to open it on the trade site.
    "Trade site" opens the whole search in your browser, also for live search.
@@ -69,7 +70,7 @@ After that you can compare lower tiers of the most expensive modifier. Each of t
 
 To paste, use Ctrl+V in the field "Name or item" or the button "Paste":
 - An item copied in the game. Its modifiers are then selected, with the values lowered by your percentage.
-- An item from a guide. Press Win+Shift+S and capture the item, or copy its text. The modifiers shown on the item are used, with their values lowered by your percentage,
+- An item from a guide, even as a PICTURE. Press Win+Shift+S, capture the item and paste it straight away with Ctrl+V, no need to save it. Text works too. The modifiers shown on the item are used, with their values lowered by your percentage,
   plus armour, evasion and energy shield. For uniques, only the name counts.
   If no item type is shown, choose it first. The picture is only read on your PC. On Linux, only text works.
 

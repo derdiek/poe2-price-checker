@@ -203,4 +203,5 @@ f.picks[k].set_tier(1); f._fill(); combo = next(w for w in f.inputs[k] if w.winf
 b = next(w for w in f.inputs[k] if w.winfo_class() == "Entry"); b.delete(0, "end"); b.insert(0, "12"); f._value_typed(f.picks[k], f.picks[k].parts[0], b, None); assert f.picks[k].tier is None and combo.current() == 0       # eigener Wert löst die Stufe ab
 f.result._leave_out(m); assert not f.picks and f.result.title.cget("text") == a.item.title; f._escape(); a.root.update(); assert not f.result.visible and not f.result.win.winfo_ismapped()
 f._show(D.by_class(next(i for i, c in enumerate(D.classes) if c[0] == "Two Hand Swords"))); f.picks = {vamp: D.pick(vamp)}; f._fill(); assert sum(w.winfo_class() == "Checkbutton" for w in f.inputs[vamp]) == 1
+assert f.win.winfo_children().index(f.hint) < f.win.winfo_children().index(f.list) and f.hint.winfo_ismapped()           # Trefferliste liegt über dem Hinweis
 a.root.destroy(); print("Item-Suche-Prüfung bestanden")

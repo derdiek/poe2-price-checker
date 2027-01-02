@@ -44,8 +44,11 @@ EN = {
     "Name oder Item": "Name or item",
     "Ab": "From",
     "Einfügen": "Paste",
-    "Gib einen Namen ein oder wähle eine Itemart, dann stehen hier nur gültige Modifier. Einfügen kannst du ein kopiertes Item oder die Empfehlung aus einem Guide, als Text oder Bildausschnitt.":
-        "Enter a name or choose an item type, then only valid modifiers are listed here. You can paste a copied item or a recommendation from a guide, as text or as a screenshot.",
+    "Gib einen Namen ein oder wähle eine Itemart, dann stehen hier nur gültige Modifier.":
+        "Type a name or choose an item type, then only valid modifiers show up here.",
+    "Strg+V: kopiertes Item oder Bild aus einem Guide einfügen (Bildausschnitt mit Win+Umschalt+S)":
+        "Ctrl+V: paste a copied item or a picture from a guide (capture it with Win+Shift+S)",
+    "Strg+V: kopiertes Item oder Text aus einem Guide einfügen": "Ctrl+V: paste a copied item or text from a guide",
     "Lese das Bild …": "Reading the picture …",
     "Kein Bild in der Zwischenablage.": "There is no picture in the clipboard.",
     "Kopiere ein Item im Spiel, Text aus einem Guide oder einen Bildausschnitt (Win+Umschalt+S), dann hier einfügen.":

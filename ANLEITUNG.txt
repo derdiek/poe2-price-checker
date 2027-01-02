@@ -59,6 +59,7 @@ Der linke Teil des Hauptfensters sucht auch Items, die du nicht hast:
 2. Unten stehen nur die gewählten Modifier, ein bis zwei beliebte sind meist schon dabei. Mit "+ Modifier hinzufügen" öffnest du die Liste
    der übrigen, die das Item haben kann. Beliebte haben dort ein ★. Diese Auswahl ist eine Einschätzung, keine Statistik. Mit ✕ nimmst du einen weg.
    Bei "Stufe" suchst du gezielt nach einem Tier, bei "Ab" nach einem eigenen Mindestwert.
+   "Möglich" zeigt, was höchstens geht, auch wenn sich zwei Modifier mit demselben Wert addieren.
    Bei Uniques sind die Modifier, die jedes Exemplar hat, schon dabei. Erhöhe nur, was dir wichtig ist, der Rest bleibt egal.
 3. "Preise suchen" zeigt die zehn billigsten Angebote direkt darunter. Ein Klick auf ein Angebot öffnet es auf der Trade-Seite.
    "Trade-Seite" öffnet die ganze Suche im Browser, auch für die Livesuche.
@@ -68,7 +69,7 @@ Danach kannst du niedrigere Stufen des teuersten Modifiers vergleichen. Jede die
 
 Einfügen geht im Feld "Name oder Item" mit Strg+V oder mit dem Knopf "Einfügen":
 - Ein im Spiel kopiertes Item. Seine Modifier sind dann ausgewählt, die Werte um den eingestellten Abschlag gesenkt.
-- Ein Item aus einem Guide. Mach mit Win+Umschalt+S einen Ausschnitt vom Item oder kopiere seinen Text. Übernommen werden die Modifier, die auf dem Item stehen, mit ihren Werten abzüglich Abschlag,
+- Ein Item aus einem Guide, auch als BILD. Mach mit Win+Umschalt+S einen Ausschnitt vom Item und füge ihn direkt mit Strg+V ein, speichern musst du ihn nicht. Text geht auch. Übernommen werden die Modifier, die auf dem Item stehen, mit ihren Werten abzüglich Abschlag,
   außerdem Rüstung, Ausweichen und Energieschild.
   Bei Uniques zählt nur der Name.
   Steht keine Itemart dabei, wähle sie vorher. Das Bild liest das Tool nur auf deinem PC. Unter Linux geht nur Text.

@@ -1,7 +1,7 @@
 [
  {"version": "0.9.58",
-  "de": ["Items aus Guides: auch die Werte werden übernommen, um deinen Abschlag gesenkt", "Gewählte Modifier stehen getrennt nach Präfixen und Suffixen", "„Möglich“ zeigt den ganzen Bereich, auch wenn zwei Modifier sich addieren. Im Angebotsvergleich stehen sie einzeln", "Die Item-Suche kennt jetzt auch Conquerors-Modifier und Modifier aus Essenzen und Legierungen"],
-  "en": ["Items from guides: the values are now taken over too, lowered by your percentage", "Chosen modifiers are grouped into prefixes and suffixes", "“Possible” shows the full range, even when two modifiers add up. The offer comparison lists them separately", "Item search now also knows Conquerors modifiers and modifiers from essences and alloys"]},
+  "de": ["Items aus Guides als Text oder Bild mit Strg+V einfügen: auch die Werte werden übernommen, um deinen Abschlag gesenkt", "Gewählte Modifier stehen getrennt nach Präfixen und Suffixen", "„Möglich“ zeigt den ganzen Bereich, auch wenn zwei Modifier sich addieren. Im Angebotsvergleich stehen sie einzeln", "Die Item-Suche kennt jetzt auch Conquerors-Modifier und Modifier aus Essenzen und Legierungen"],
+  "en": ["Paste items from guides with Ctrl+V, as text or as a picture: the values are now taken over too, lowered by your percentage", "Chosen modifiers are grouped into prefixes and suffixes", "“Possible” shows the full range, even when two modifiers add up. The offer comparison lists them separately", "Item search now also knows Conquerors modifiers and modifiers from essences and alloys"]},
  {"version": "0.9.57",
   "de": ["Item-Suche viel kompakter: nur die gewählten Modifier sind zu sehen, weitere holst du mit „+“ aus einer Liste",
          "Die Angebote erscheinen direkt unter der Auswahl, du musst nicht mehr hin und her wechseln"],
