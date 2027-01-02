@@ -122,6 +122,8 @@ clip[0] = "Boots\nARMOUR: 200\nENERGY SHIELD:\n50\n30% increased Movement Speed"
 clip[0] = "Unsinn"; f.paste(True); assert f.note.cget("text") and f.target
 clip[0] = "Item Class: Rings\nRarity: Unique\nVentor's Gamble\nGold Ring\n--------\nItem Level: 80\n--------\n+70 to maximum Life\n-10% to Fire Resistance\n+35% to Cold Resistance\n+20% to Lightning Resistance\n30% increased Rarity of Items found"; f.paste()
 assert f.target.name == "Ventor's Gamble" and len(f.picks) == 6 and 63 in [m.manual for m in f.item().mods], [(m.text, m.manual) for m in f.item().mods]
+was, seen, D2 = a.check_text, [], f.data.from_item; a.check_text = lambda *x: seen.append(x); f.data.from_item = lambda *x: None
+clip[0] = BOOTS; f.paste(); assert seen == [(BOOTS, None)]; a.check_text, f.data.from_item = was, D2              # Unbekanntes geht an die normale Preisprüfung
 a.root.destroy(); bad = []
 from corpus_check import text as corpus_text
 from german_check import to_german

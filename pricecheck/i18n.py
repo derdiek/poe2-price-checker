@@ -40,7 +40,6 @@ EN = {
     "Bitte mehr als 0 und höchstens 60 Sekunden eingeben.": "Please enter more than 0 and at most 60 seconds.",
     "Fenster schließt nach {v} s, außer die Maus ist darüber.": "Window closes after {v} s unless the mouse is over it.",
     "Nur exakt gleiche Basis vergleichen": "Compare exact same base only",
-    "Item aus Zwischenablage prüfen": "Check item from clipboard",
     "Preisliste öffnen": "Open price list",
     "Name oder Item": "Name or item",
     "Ab": "From",
@@ -61,7 +60,6 @@ EN = {
     "Auf diesem Item nicht möglich: {list}": "Not possible on this item: {list}",
     "Alle Modifier mit veränderlichem Wert sind schon dabei. Erhöhe bei „Ab“, was dir wichtig ist. Der Rest bleibt egal.":
         "All modifiers with a variable value are ticked. Raise “From” where it matters to you. The rest is ignored.",
-    "Dieses Item kennt die Item-Suche nicht. Nimm „Item aus Zwischenablage prüfen“.": "The item search does not know this item. Use “Check item from clipboard”.",
     "Aus deinem Item übernommen, mit {n} % Abschlag auf die Werte.": "Taken from your item, with values lowered by {n}%.",
     "Nicht übernommen: {list}": "Left out: {list}",
     "Das Item ist nicht identifiziert, seine Modifier sind deshalb unbekannt.": "This item is unidentified, so its modifiers are unknown.",

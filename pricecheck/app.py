@@ -253,10 +253,8 @@ class App:
         self.base_only = tk.BooleanVar(value=self.cfg["base_only"])
         check(r, t("Nur exakt gleiche Basis vergleichen"), self.base_only, self._base_changed).grid(
             row=7, column=0, columnspan=2, sticky="w", pady=(6, 2))
-        button(r, t("Item aus Zwischenablage prüfen"), self.from_clipboard).grid(
-            row=8, column=0, columnspan=2, sticky="ew", pady=(10, 4))
         button(r, t("Letztes Ergebnis zeigen"), self.show_last).grid(
-            row=9, column=0, columnspan=2, sticky="ew", pady=(0, 4))
+            row=9, column=0, columnspan=2, sticky="ew", pady=(10, 4))
         lists = tk.Frame(r, bg=BG)
         lists.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         button(lists, t("Preisliste öffnen"), lambda: self.prices_win.browse()).pack(fill="x")
@@ -749,9 +747,6 @@ class App:
     def local_name(self, name):
         """Währungsname in der Sprache, in der das Spiel läuft."""
         return self.parser.german.name(name) if self.german_game and self.parser else name
-
-    def from_clipboard(self):
-        self.check_text(win.get_clipboard() or "", None)
 
     def check_gem(self, name, level, place):
         """Gemme aus der Belohnungsliste mit dem Level aus ihrem Fenster prüfen."""
@@ -2253,7 +2248,7 @@ class Finder:
         off = self.app.cfg["discount"]
         got = self.data.from_item(it, trade.Client.plan(trade.Client.__new__(trade.Client), it)[0][0][0], off / 100)
         if not got:
-            return self.say(t("Dieses Item kennt die Item-Suche nicht. Nimm „Item aus Zwischenablage prüfen“."), True)
+            return self.app.check_text(text, None)              # kennt die Item-Suche nicht: normale Preisprüfung
         target, picks, props, left, name = got
         self.clear()
         self.name.insert(0, it.shown_name or it.name or self.data.describe(name)[0] if it.rarity == "Unique" else self.data.describe(name)[0])
