@@ -379,7 +379,7 @@ class Client:
         return [ids[i] for i in low + [mid + round((n - 1 - mid) * k / 4) for k in range(5)]]
 
     def _fetch(self, search, count=None):
-        key = "fetch:" + search["id"]
+        key = f"fetch:{search['id']}:{count or ''}"
         hit = self.memo.get(key)
         if hit and time.time() - hit[0] < MEMO:
             return hit[1]
@@ -418,7 +418,7 @@ class Client:
                     f_misc["gem_sockets"] = {"min": item.gem_sockets}
         else:
             from .item import SEARCH_BY_BASE
-            by_base = opts.get("base_only") or item.rarity == "Normal" or item.category.startswith(SEARCH_BY_BASE)
+            by_base = bool(item.base) if item.built else opts.get("base_only") or item.rarity == "Normal" or item.category.startswith(SEARCH_BY_BASE)
             if by_base:
                 q["type"] = item.base
             else:
@@ -607,6 +607,8 @@ class Client:
                     best = (r, desc, i)
                 elif i < best[2]:
                     break                        # strenger ergab zu wenig, das lockere Ergebnis bleibt
+                if item.built and r["total"]:
+                    break                        # Item-Suche: gibt es Treffer mit allem Gewählten, zählen nur die
                 if r["total"] > MANY and i > 0 and len(tried) == 1:
                     i = 0                        # sehr viele Treffer: gibt es auch genug mit allen Modifiern?
                 elif r["total"] < ENOUGH and i + 1 < len(steps):
@@ -620,11 +622,11 @@ class Client:
             if (keys := [m for m in used if m.key]) and need <= len(keys):
                 used = [m for m in used if m.key or m.kind == "prop"]          # die übrigen Werte waren egal
             progress(tr("Lade Angebote …"))
-            listings = self._fetch(r) if r["result"] else []
+            listings = self._fetch(r, 10 if item.built else None) if r["result"] else []      # Item-Suche: die zehn billigsten
             full = len([m for m in steps[level][0] or active if m.kind != "prop"])
             main = None if item.rarity == "Unique" else max((m for m in used if m.prop in DPS + DEFENCE and m.value), key=lambda m: m.value, default=None)
             above, relaxed = False, level > 0
-            if main and listings and getattr(main, "manual", None) in (None, main.bound(discount)):      # eigene Vorgabe gilt
+            if main and listings and not item.built and getattr(main, "manual", None) in (None, main.bound(discount)):      # eigene Vorgabe gilt
                 dps = sorted(compare.properties(l["item"]).get(main.prop, 0) for l in listings)
                 above = dps[len(dps) // 2] > main.value * NEAR
             if above:
@@ -635,12 +637,28 @@ class Client:
                 if near:
                     r, listings, (used, need, desc) = near
                     above, relaxed = False, True
-            return {"total": r["total"], "span": min(20, len(r["result"])), "listings": listings, "desc": desc, "relaxed": relaxed, "used": used,
+            return {"total": r["total"], "span": min(10 if item.built else 20, len(r["result"])), "listings": listings, "desc": desc, "relaxed": relaxed, "used": used,
                     "above": above, "main": main and main.prop, "missed": full - need, "searches": len(tried),
                     "saved": self.oldest if not self.asked else None,       # ohne neue Anfrage beantwortet
                     "wanted": compare.snapshot(steps[level][0] or active, discount),
                     "url": f"{BASE}/trade2/search/poe2/{urllib.parse.quote(self.league)}/{urllib.parse.quote(r['id'])}"}
 
+
+    def cheapest(self, item, mods, status="securable"):
+        """Die zehn billigsten Angebote mit genau diesen Werten -> (Treffer, Angebote). Kostet eine Prüfung."""
+        with self.lock:
+            r = self._search_fitting(self.build_query(item, mods, len([m for m in mods if m.kind != "prop"]), 0, {"status": status}))
+            return r["total"], self._fetch(r, 10) if r["result"] else []
+
+    def search_url(self, item, status="securable"):
+        """Link zur fertigen Suche auf der Trade-Seite. Kostet keine Anfrage."""
+        mods = [m for m in item.mods if m.enabled]
+        q = self.build_query(item, mods, len([m for m in mods if m.kind != "prop"]), 0, {"status": status})
+        return self._link(q)
+
+    def _link(self, q):
+        text = json.dumps({"query": q, "sort": {"price": "asc"}}, ensure_ascii=False, separators=(",", ":"))
+        return f"{BASE}/trade2/search/poe2/{urllib.parse.quote(self.league)}?q={urllib.parse.quote(text, safe='')}"
 
     def offer_url(self, offer, status="securable"):
         """Link, der auf der Trade-Seite nur dieses Angebot zeigt, None ohne Verkäufer. Kostet keine Anfrage.
@@ -657,8 +675,7 @@ class Client:
         q = {"status": {"option": status}, "type": it.get("baseType") or it["typeLine"], "stats": [{"type": "and", "filters": []}], "filters": filters}
         if it.get("rarity") == "Unique" and it.get("name"):
             q["name"] = it["name"]
-        text = json.dumps({"query": q, "sort": {"price": "asc"}}, ensure_ascii=False, separators=(",", ":"))
-        return f"{BASE}/trade2/search/poe2/{urllib.parse.quote(self.league)}?q={urllib.parse.quote(text, safe='')}"
+        return self._link(q)
 
     def market_price(self, name, prices):
         """Mittlerer Angebotspreis in Exalted für ein Item ohne Kurs, None ohne Angebote."""

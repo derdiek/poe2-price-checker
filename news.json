@@ -1,7 +1,9 @@
 [
- {"version": "0.9.53",
-  "de": ["Neuer Knopf \"Item-Suche öffnen\": im Browser ein Item wählen und nur die Modifier sehen, die es haben kann"],
-  "en": ["New button \"Open item search\": pick an item in the browser and see only the modifiers it can have"]},
+ {"version": "0.9.54",
+  "de": ["Item-Suche im Tool: Item wählen, nur gültige Modifier anhaken, die billigsten Angebote sehen",
+         "Preisvergleich: welcher Modifier macht das Item teuer, und was kosten niedrigere Stufen?"],
+  "en": ["Item search in the tool: pick an item, tick only valid modifiers, see the cheapest offers",
+         "Price comparison: which modifier makes the item expensive, and what do lower tiers cost?"]},
  {"version": "0.9.52",
   "de": ["Selbst kopierte Items: Hinweis im Preisfenster, wenn mit Strg+Alt+C eine genauere Auswahl möglich ist"],
   "en": ["Items you copy yourself: a tip in the price window when Ctrl+Alt+C would give a more accurate selection"]},

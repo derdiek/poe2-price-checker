@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.53 (test version)
+LootScale – PoE2 Price Checker 0.9.54 (test version)
 
 Up to 0.9.46 the tool was just called "PoE2 Price Checker". The exe is still PoE2PriceChecker.exe, so shortcuts and updates keep working.
 
@@ -55,8 +55,13 @@ The tool itself buys nothing and does not know your login.
 Under "Recently checked" the tooltip shows the values of your own item.
 
 ITEM SEARCH
-"Open item search" in the main window starts the search in your browser. Pick an item by name or type and see only the
-modifiers it can have. The finished search opens on the trade site. This also finds items you do not own.
+"Open item search" in the main window also finds items you do not own:
+1. Type a name (uniques, gems and currency too) or choose an item type.
+2. Tick modifiers. Only those the item can have are listed. Choose a tier or enter a minimum value.
+3. "Search prices" shows the ten cheapest offers. "Trade site" opens the same search in your browser, also for a live search.
+If no offer matches everything, the tool loosens the search and says so. Anything marked "required" always stays in.
+"Which modifier makes it expensive?" searches once without each value and shows what you save.
+After that you can compare lower tiers of the most expensive modifier. Each of these searches uses one check.
 
 GEFORCE NOW
 If the game runs in GeForce Now, start the tool on your own PC:

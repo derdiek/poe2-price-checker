@@ -104,6 +104,7 @@ class Item:
     raw: str = ""
     shown_name: str = ""            # Originalnamen bei deutschem Spiel
     shown_base: str = ""
+    built: bool = False             # in der Item-Suche zusammengestellt, kein echtes Exemplar
     plain: bool = False             # von Hand nur mit Strg+C kopiert, ohne Stufen und Wertebereiche
 
     @property
