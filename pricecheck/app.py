@@ -190,6 +190,8 @@ class App:
     def _style(self):
         s = ttk.Style(self.root)
         s.theme_use("clam")
+        s.configure("Vertical.TScrollbar", background=LINE, troughcolor=PANEL, bordercolor=PANEL, lightcolor=LINE, darkcolor=LINE, arrowcolor=GOLD)
+        s.map("Vertical.TScrollbar", background=[("disabled", PANEL), ("active", DIM)])
         s.configure("TCombobox", fieldbackground=PANEL, background=LINE, foreground=TEXT, arrowcolor=GOLD,
                     bordercolor=LINE, lightcolor=PANEL, darkcolor=PANEL)
         s.map("TCombobox", fieldbackground=[("readonly", PANEL)], foreground=[("readonly", TEXT)],
@@ -1251,7 +1253,6 @@ class Overlay(Movable):
         close = label(head, "✕", DIM, 12, cursor="hand2")
         close.pack(side="right", anchor="n")
         close.bind("<ButtonRelease-1>", lambda e: self.hide())
-        self.closer = close
         self.title = label(head, "", GOLD, 14, True, wrap=WIDTH - 70)
         self.title.pack(anchor="w")
         self.sub = label(head, "", DIM, 9, wrap=WIDTH - 70)
@@ -1269,12 +1270,12 @@ class Overlay(Movable):
         self.info = label(price, "", DIM, 9, wrap=WIDTH - 60)
         self.info.pack(anchor="w")
 
-        self.list = tk.Frame(self.body, bg=BG)
+        self.list = tk.Frame(self.inner, bg=BG)
         self.list.pack(fill="x", pady=(8, 0))
-        self.mods = tk.Frame(self.body, bg=BG)
+        self.mods = tk.Frame(self.inner, bg=BG)
         self.mods.pack(fill="x", pady=(8, 0))
 
-        self.parts = tk.Frame(self.body, bg=PANEL, padx=10, pady=7)
+        self.parts = tk.Frame(self.inner, bg=PANEL, padx=10, pady=7)
         self.hist = tk.Frame(self.body, bg=BG)
         self.tip = Tooltip(app, self)
         self.quota = label(self.body, "", WARN, 9, wrap=WIDTH - 40)
@@ -1305,7 +1306,7 @@ class Overlay(Movable):
         w.attributes("-topmost", True)
         w.bind("<Escape>", lambda e: self.hide())
         w.bind("<Button-1>", self._click)
-        self.body = tk.Frame(w, bg=BG, padx=14, pady=10)
+        self.body = self.inner = tk.Frame(w, bg=BG, padx=14, pady=10)
         self.body.pack(fill="both", expand=True, padx=1, pady=1)
 
     def _click(self, e):
@@ -1426,10 +1427,6 @@ class Overlay(Movable):
         if self.item.unknown:
             label(g, t("Nicht zugeordnet: {list}", list="; ".join(self.item.unknown)), WARN, 9, wrap=WIDTH - 40).grid(
                 row=len(self.item.mods) + 1, column=0, columnspan=3, sticky="w", pady=(4, 0))
-        if self.item.built:
-            go = label(g, t("Auf der Trade-Seite öffnen, z. B. für die Livesuche"), GOLD, 9, cursor="hand2")
-            go.grid(row=len(self.item.mods) + 2, column=0, columnspan=3, sticky="w", pady=(6, 0))
-            go.bind("<ButtonRelease-1>", lambda e: win.open_url(self.url or self.app.client.search_url(self.item, self.app.cfg["status"])))
         if self.item.plain:
             label(g, t("Tipp: Kopiere mit Strg+Alt+C statt Strg+C. Dann kommen Stufen und Wertebereiche mit, und die Auswahl wird genauer."),
                   GOLD, 9, wrap=WIDTH - 40).grid(row=len(self.item.mods) + 2, column=0, columnspan=3, sticky="w", pady=(4, 0))
@@ -1737,8 +1734,9 @@ class Overlay(Movable):
                 for c in cells:
                     c.config(cursor="hand2")
                     c.bind("<ButtonRelease-1>", lambda e, url=url: win.open_url(url))
-        label(g, t("Farbe: wie viele gesuchte Werte passen. Maus auf ein Angebot: Vergleich"), DIM, 8).grid(row=len(order), column=0, columnspan=5, sticky="w", pady=(2, 0))
-        label(g, t("Klick auf ein Angebot: auf der Trade-Seite öffnen und dort kaufen"), DIM, 8).grid(row=len(order) + 1, column=0, columnspan=5, sticky="w")
+        hints = t("Farbe: wie viele gesuchte Werte passen. Maus auf ein Angebot: Vergleich"), t("Klick auf ein Angebot: auf der Trade-Seite öffnen und dort kaufen")
+        for k, text in enumerate(["  ·  ".join(hints)] if self.item.built else hints):
+            label(g, text, DIM, 8).grid(row=len(order) + k, column=0, columnspan=5, sticky="w", pady=(0 if k else 2, 0))
         self._fit()
 
     # ---------- Bedienung ----------
@@ -1918,70 +1916,104 @@ class Tags:
 
 
 class Inline(Overlay):
-    """Ergebnis der Item-Suche, im linken Bereich des Hauptfensters statt im Preisfenster."""
+    """Ergebnis der Item-Suche, im Hauptfenster direkt unter den gewählten Modifiern statt im Preisfenster."""
 
     def __init__(self, app, finder):
         self.finder = finder
         super().__init__(app)
-        self.closer.config(text="‹ " + t("Auswahl ändern"), fg=GOLD, font=(FONT, 10))
-        self.discount_label.pack_forget()           # gesucht wird genau nach den eingegebenen Werten
-        self.discount.pack_forget()
-        self.web.config(text=t("Trade-Seite"))
+        self.sub.pack_forget()
+        self.title.config(font=(FONT, 11, "bold"))
+        for x in (self.title, self.price, self.range, self.sure, self.info, self.quota):
+            x.config(wraplength=720)
+        for x in self.foot.winfo_children():        # Knöpfe und Angebotsart stehen schon in der Auswahl darüber
+            x.pack_forget()
+        self.foot.config(height=1)
+        self.price.config(font=(FONT, 15, "bold"))
+        self.scroll.pack(fill="both", expand=True, pady=(4, 0), before=self.foot)       # nur die Liste scrollt, der Preis bleibt stehen
 
     def _window(self):
         self.win = tk.Frame(self.finder.win, bg=BG)
-        self.canvas = tk.Canvas(self.win, bg=BG, highlightthickness=0, bd=0, yscrollincrement=24)
-        bar = tk.Scrollbar(self.win, command=self.canvas.yview)
-        bar.pack(side="right", fill="y")
+        tk.Frame(self.win, bg=GOLD, height=2).pack(fill="x", pady=(0, 8))         # Trennlinie zur Auswahl
+        self.body = tk.Frame(self.win, bg=BG)
+        self.body.pack(fill="both", expand=True)
+        self.scroll = tk.Frame(self.body, bg=BG)
+        self.canvas = tk.Canvas(self.scroll, bg=BG, highlightthickness=0, bd=0, yscrollincrement=24, height=1)
+        self.bar = ttk.Scrollbar(self.scroll, command=self.canvas.yview)
         self.canvas.pack(side="left", fill="both", expand=True)
-        self.canvas.config(yscrollcommand=bar.set)
-        self.body = tk.Frame(self.canvas, bg=BG, padx=16, pady=12)
-        inner = self.canvas.create_window(0, 0, window=self.body, anchor="nw")
-        self.body.bind("<Configure>", lambda e: self.canvas.config(scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(inner, width=e.width))
+        self.canvas.config(yscrollcommand=self.bar.set)
+        self.inner = tk.Frame(self.canvas, bg=BG)
+        inner = self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
+        self.inner.bind("<Configure>", lambda e: self._fit())
+        self.canvas.bind("<Configure>", lambda e: (self.canvas.itemconfig(inner, width=e.width), self._fit()))
 
     def movable(self, *widgets):
         pass
 
     def _fit(self, h=None):
-        pass
+        """Scrollbalken nur, wenn nicht alles hineinpasst."""
+        need = self.inner.winfo_reqheight()
+        self.canvas.config(scrollregion=(0, 0, 1, need))
+        if need > self.canvas.winfo_height() > 1:
+            self.bar.pack(side="right", fill="y", before=self.canvas)
+        else:
+            self.bar.pack_forget()
+            self.canvas.yview_moveto(0)
 
     def show_item(self, item, place, keep=False):
+        self.visible = True
         super().show_item(item, None, keep=True)
         self.finder.show()
+        self.finder.toggle(False)
         self.canvas.yview_moveto(0)
-        self.win.place(x=0, y=0, relwidth=1, relheight=1)
-        self.win.lift()
-        self.visible = True
+        self.finder.arrange()
 
     def hide(self):
-        """Zurück zur Auswahl."""
         if self.visible:
             self.visible = False
             self.tip.hide()
-            self.win.place_forget()
-            self.finder.back()
+            self.finder.arrange()
+
+    def changed(self):
+        """Auswahl geändert: Das Ergebnis darunter gehört noch zur vorigen Suche."""
+        if self.visible:
+            self.title.config(text=t("Auswahl geändert. Klick auf „Preise suchen“ für neue Preise."), fg=WARN)
 
     def show_history(self):
         self.tip.hide()                             # „Zuletzt geprüft“ steht im Preisfenster
 
-    def _search(self, again=False):
-        super()._search(again)
+    def _fill_mods(self):
+        self.rows, self.boxes = [], []              # die Modifier stehen schon darüber
+
+    def _show_used(self):
+        pass
+
+    def _apply(self):
         self.finder.sync(self.item)
+        self.title.config(text=self.item.title, fg=RARITY.get(self.item.rarity, GOLD))
+        self.canvas.yview_moveto(0)
+        self.app.search(exact=True)
+
+    def _lower(self, m, value):
+        m.manual = value
+        self._apply()
+
+    def _leave_out(self, m):
+        m.enabled = False
+        self._apply()
 
 
 class Finder:
     """Item-Suche, der linke Bereich des Hauptfensters: Item oder Itemart wählen oder ein kopiertes Item einfügen, nur gültige Modifier anhaken."""
-    SIZE, SMALL = (820, 720), 700
+    SIZE, SMALL = (820, 940), 700                  # passt mit Titel- und Taskleiste auf 1050 Pixel Höhe
     COLOR = {"normal": RARITY["Normal"], "unique": RARITY["Unique"], "gem": RARITY["Gem"], "currency": "#c8b98a"}
     START = "Gib einen Namen ein oder wähle eine Itemart, dann stehen hier nur gültige Modifier. Einfügen kannst du ein kopiertes Item oder die Empfehlung aus einem Guide, als Text oder Bildausschnitt."
     SIDE = {0: "Präfixe", 1: "Suffixe", 2: "Verderbte Modifier", 3: "Modifier"}
 
     def __init__(self, app):
-        self.app, self.data, self.target = app, finder.Data(), None
+        self.app, self.data, self.target, self.sent = app, finder.Data(), None, None
         self.picks, self.props, self.hits, self.timer = {}, {}, [], None
         self.stars = []                             # beliebte Modifier der gewählten Itemart
-        self.inputs = {}                            # Zeile -> Eingabefelder
+        self.inputs, self.choice = {}, []           # Modifier -> Eingabefelder, Zeilen der Auswahlliste
         w = self.win = tk.Frame(app.root, bg=BG, padx=16, pady=12, highlightthickness=1, highlightbackground=LINE)
         w.grid_propagate(False)
         app.root.bind("<Escape>", lambda e: self._escape())
@@ -2015,28 +2047,47 @@ class Finder:
         self.head.grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 2))
         self.values = tk.Frame(w, bg=BG)
         self.values.grid(row=4, column=0, columnspan=2, sticky="w")
-        self.filter_row = tk.Frame(w, bg=BG)
-        label(self.filter_row, t("Modifier suchen")).pack(side="left", padx=(0, 12))
-        self.filter = entry(self.filter_row, 30)
-        self.filter.pack(side="left", fill="x", expand=True)
-        self.filter.bind("<KeyRelease>", lambda e: self._later())
-        box = self.box = tk.Frame(w, bg=BG)
-        self.canvas = tk.Canvas(box, bg=BG, highlightthickness=0, bd=0)
-        bar = tk.Scrollbar(box, command=self.canvas.yview)
-        bar.pack(side="right", fill="y")
-        self.canvas.pack(side="left", fill="both", expand=True)
-        self.canvas.config(yscrollcommand=bar.set, yscrollincrement=24)
+        box = self.box = tk.Frame(w, bg=BG)         # gewählte Modifier, darunter „+“ und die Liste zum Hinzufügen
+        table = tk.Frame(box, bg=BG)
+        table.pack(fill="x")
+        self.canvas = tk.Canvas(table, bg=BG, highlightthickness=0, bd=0, height=1)
+        self.bar = ttk.Scrollbar(table, command=self.canvas.yview)
+        self.canvas.pack(side="left", fill="x", expand=True)
+        self.canvas.config(yscrollcommand=self.bar.set, yscrollincrement=24)
         self.rows = tk.Frame(self.canvas, bg=BG)
         inner = self.canvas.create_window(0, 0, window=self.rows, anchor="nw")
         self.rows.columnconfigure(0, weight=1)
-        self.rows.bind("<Configure>", lambda e: self.canvas.config(scrollregion=self.canvas.bbox("all")))
+        self.rows.bind("<Configure>", lambda e: self._fit())
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(inner, width=e.width))
+        box.bind("<Configure>", lambda e: self._fit())
+        self.plus = button(box, "", self.toggle)
+        menu = self.menu = tk.Frame(box, bg=BG)
+        line = tk.Frame(menu, bg=BG)
+        line.pack(fill="x", pady=(0, 6))
+        label(line, t("Modifier suchen")).pack(side="left", padx=(0, 12))
+        self.filter = entry(line, 30)
+        self.filter.pack(side="left", fill="x", expand=True)
+        self.filter.bind("<KeyRelease>", lambda e: e.keysym in ("Return", "Down", "Escape") or self._later())
+        self.filter.bind("<Return>", lambda e: self._add_first())
+        self.filter.bind("<Down>", lambda e: self._to_list())
+        scroll = ttk.Scrollbar(menu)
+        scroll.pack(side="right", fill="y")
+        self.more = tk.Listbox(menu, height=3, bg=PANEL, fg=TEXT, selectbackground=LINE, selectforeground=GOLD, relief="flat", bd=0, highlightthickness=1,
+                               highlightbackground=LINE, font=(FONT, 10), activestyle="none", exportselection=False, yscrollcommand=scroll.set)
+        scroll.config(command=self.more.yview)
+        self.more.pack(side="left", fill="both", expand=True)
+        self.more.bind("<ButtonRelease-1>", lambda e: self._add_at(self.more.nearest(e.y)))
+        self.more.bind("<Return>", lambda e: self._add_at(self.more.index("active")))
         for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             app.root.bind(ev, self._wheel)
         foot = tk.Frame(w, bg=BG)
         foot.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         self.clean = tk.BooleanVar(value=True)
-        check(foot, t("Ohne verderbte Items"), self.clean).pack(side="left")
+        check(foot, t("Ohne verderbte Items"), self.clean, self.changed).pack(side="left")
+        self.status = ttk.Combobox(foot, state="readonly", width=19, values=[t(k) for k in STATUS])
+        self.status.current(list(STATUS.values()).index(app.cfg["status"]))
+        self.status.pack(side="left", padx=(12, 0))
+        self.status.bind("<<ComboboxSelected>>", lambda e: self._status_changed())
         button(foot, t("Preise suchen"), self.search).pack(side="right")
         button(foot, t("Trade-Seite"), lambda: self.search(web=True)).pack(side="right", padx=6)
         button(foot, t("Leeren"), self.clear).pack(side="right")
@@ -2071,16 +2122,30 @@ class Finder:
         self.app.root.deiconify()
         self.app.root.lift()
 
-    def back(self):
-        """Vom Ergebnis zurück zur Auswahl, mit dem, was dort geändert wurde."""
-        if self.target:
-            at = self.canvas.yview()[0]
-            self._fill()
-            self.win.update_idletasks()
-            self.canvas.yview_moveto(at)
+    def arrange(self):
+        """Auswahl oben, Ergebnis darunter. Solange die Liste hinter „+“ offen ist, hat sie den Platz."""
+        below = self.result.visible and not self.opened()
+        self.win.rowconfigure(6, weight=0 if below else 1)
+        self.win.rowconfigure(9, weight=1 if below else 0)
+        if below:
+            self.result.win.grid(row=9, column=0, columnspan=2, sticky="nsew", pady=(10, 0))
+        else:
+            self.result.win.grid_remove()
+        self._fit()
+
+    def changed(self):
+        self.result.changed()
+
+    def _status_changed(self):
+        self.app.cfg["status"] = list(STATUS.values())[self.status.current()]
+        self.app.save()
+        self.app.overlay.status.current(self.status.current())
+        self.changed()
 
     def sync(self, it):
-        """Im Ergebnis geänderte Haken und Grenzen in die Auswahl übernehmen."""
+        """Im Preisvergleich angeklickte Änderung in die Auswahl übernehmen."""
+        if it is not self.sent:                     # älteres Ergebnis, die Auswahl ist schon eine andere
+            return
         for m in it.mods:
             if m.kind == "prop":
                 self.props[m.prop].delete(0, "end")
@@ -2093,15 +2158,18 @@ class Finder:
                 elif m.manual != p.limit:
                     p.limit, pick.tier = m.manual, None
         self.picks = {i: p for i, p in self.picks.items() if not all(x.off for x in p.parts)}
+        self._fill()
 
     def _escape(self):
         if self.list.winfo_ismapped():
             self.list.grid_remove()
+        elif self.opened():
+            self.toggle(False)
         else:
             self.result.hide()
 
     def _wheel(self, e):
-        canvas, rows = (self.result.canvas, self.result.body) if self.result.visible else (self.canvas, self.rows)
+        canvas, rows = next(((c, r) for c, r in ((self.result.canvas, self.result.inner), (self.canvas, self.rows)) if str(e.widget).startswith(str(c))), (self.canvas, self.rows))
         if str(e.widget).startswith(str(canvas)) and rows.winfo_height() > canvas.winfo_height():
             canvas.yview_scroll(-2 if e.num == 4 or e.delta > 0 else 2, "units")
 
@@ -2164,7 +2232,7 @@ class Finder:
         self.say(" ".join(filter(None, (
             t("Unique aus dem Guide erkannt. Gesucht wird nach dem Namen, Werte kannst du erhöhen.") if unique
             else t("Aus dem Guide übernommen. Wie hoch die Werte sein sollen, legst du bei „Stufe“ oder „Ab“ fest."),
-            t("Nicht angehakt: {list}", list=names(extra)) if extra else "",
+            t("Nicht übernommen: {list}", list=names(extra)) if extra else "",
             t("Auf diesem Item nicht möglich: {list}", list="; ".join(left)) if left else ""))))
 
     def take_item(self, text):
@@ -2198,7 +2266,7 @@ class Finder:
         self._fill()
         self.say(" ".join(filter(None, (
             t("Aus deinem Item übernommen, mit {n} % Abschlag auf die Werte.", n=off),
-            t("Nicht angehakt: {list}", list="; ".join(left).replace("\n", " / ")) if left else "",
+            t("Nicht übernommen: {list}", list="; ".join(left).replace("\n", " / ")) if left else "",
             t("Das Item ist nicht identifiziert, seine Modifier sind deshalb unbekannt.") if it.unidentified else ""))))
 
     # ---------- Name ----------
@@ -2271,8 +2339,10 @@ class Finder:
             e.delete(0, "end")
         self.kind.set("")
         self.clean.set(True)
-        for x in (self.variant, self.list, self.filter_row, self.box):
+        self.result.hide()
+        for x in (self.variant, self.list, self.box):
             x.grid_remove()
+        self.toggle(False)
         for c in self.values.winfo_children() + self.rows.winfo_children():
             c.destroy()
         self.head.config(text=t(self.START), fg=DIM, font=(FONT, 10))
@@ -2285,8 +2355,8 @@ class Finder:
         self.target, gone = target, [i for i in self.picks if i not in target.mods]
         for i in gone:
             del self.picks[i]
-        self.say(t("Diese Modifier kann das Item nicht haben, deshalb sind sie abgewählt: {list}", list="; ".join(self.data.title(i).replace("\n", " / ") for i in gone))
-                 if gone else t("Alle Modifier mit veränderlichem Wert sind angehakt. Erhöhe bei „Ab“, was dir wichtig ist. Der Rest bleibt egal.") if target.sure
+        self.say(t("Diese Modifier kann das Item nicht haben, deshalb sind sie entfernt: {list}", list="; ".join(self.data.title(i).replace("\n", " / ") for i in gone))
+                 if gone else t("Alle Modifier mit veränderlichem Wert sind schon dabei. Erhöhe bei „Ab“, was dir wichtig ist. Der Rest bleibt egal.") if target.sure
                  else t("Die Werte dieses Uniques sind bei jedem Exemplar gleich.") if target.name and not any(self.data.mods[i][0] != 2 for i in target.mods) else "", bool(gone))
         ticked, top = self.data.popular(target)
         self.stars = [*ticked, *top]
@@ -2294,8 +2364,8 @@ class Finder:
             for i in ticked:
                 self.picks[i] = self.data.pick(i)
                 self.picks[i].auto = True
-            self.say(t("Zwei beliebte Modifier sind schon angehakt, weitere haben ein ★. Nimm weg, was du nicht brauchst.") if len(ticked) > 1
-                     else t("Ein beliebter Modifier ist schon angehakt, weitere haben ein ★. Nimm ihn weg, wenn du ihn nicht brauchst."))
+            self.say(t("Zwei beliebte Modifier sind schon dabei, weitere haben in der Liste ein ★. Mit ✕ nimmst du sie weg.") if len(ticked) > 1
+                     else t("Ein beliebter Modifier ist schon dabei, weitere haben in der Liste ein ★. Mit ✕ nimmst du ihn weg."))
         for i in target.sure:
             self.picks[i] = self.data.pick(i)
             self.picks[i].sure = True
@@ -2309,74 +2379,156 @@ class Finder:
             e = self.props[p] = entry(self.values, 6)
             e.insert(0, "1" if p in needs else "")
             e.bind("<Return>", lambda ev: self.search())
+            e.bind("<KeyRelease>", lambda ev: ev.char.isprintable() and ev.char and self.changed())
             e.pack(side="left", padx=(0, 14), pady=4)
-        self.filter.delete(0, "end")
-        for x, row in ((self.filter_row, 5), (self.box, 6)):
-            if target.mods:
-                x.grid(row=row, column=0, columnspan=2, sticky="nsew", pady=(6, 0))
-            else:
-                x.grid_remove()
+        self.result.hide()
+        self.toggle(False)
+        if target.mods:
+            self.box.grid(row=6, column=0, columnspan=2, sticky="nsew", pady=(6, 0))
+        else:
+            self.box.grid_remove()
         self._fill()
 
     def _later(self):
         if self.timer:
             self.win.after_cancel(self.timer)
-        self.timer = self.win.after(150, self._fill)
+        self.timer = self.win.after(150, self._list)
 
     def _fill(self):
-        self.timer = None
+        """Nur die gewählten Modifier. Alle anderen stehen in der Liste hinter „+“."""
         for c in self.rows.winfo_children():
             c.destroy()
         self.inputs = {}
         self.canvas.yview_moveto(0)
-        groups, n = self.data.groups(self.target, self.filter.get()), 0
-        for side, found in groups:
-            pad = (10 if n else 2, 2)
-            label(self.rows, t(self.SIDE[side]), GOLD, 10, True).grid(row=n, column=0, sticky="w", pady=pad)
-            for k, text in enumerate(("Stufe" if side != 3 else "", "Ab", "Möglich", "Pflicht" if any(i not in self.target.sure for i in found) else ""), 1):
-                label(self.rows, text and t(text), DIM, 9).grid(row=n, column=k, sticky="w" if k < 4 else "", padx=(8, 0), pady=pad)
-            n += 1
-            for i in sorted(found, key=lambda i: (i not in self.picks, self.stars.index(i) if i in self.stars else 99)):         # Angehaktes zuerst, dann Beliebtes
-                n += self._row(i, n)
-        if not groups and self.target.mods:
-            label(self.rows, t("Kein passender Modifier. Dieses Item kann ihn nicht haben."), DIM).grid(row=0, column=0, sticky="w", pady=6)
+        side = lambda i: (3, 0, 1, 2).index(self.data.mods[i][0])
+        chosen = sorted(self.picks, key=side)
+        if chosen:
+            tiers = any(self.data.mods[i][0] != 3 for i in chosen)
+            for k, text in enumerate(("Modifier", "Stufe" if tiers else "", "Ab", "Möglich", "Pflicht" if any(not self.picks[i].sure for i in chosen) else "")):
+                label(self.rows, text and t(text), DIM, 9).grid(row=0, column=k, sticky="w" if k < 4 else "", padx=(8 if k else 0, 0))
+        else:
+            tk.Frame(self.rows, bg=BG, height=1).grid(row=0, column=0)
+        n = 1
+        for i in chosen:
+            n += self._row(i, n)
+        self._list()
+        self._fit()
+
+    def _fit(self):
+        """Die Tabelle ist so hoch wie ihr Inhalt. Wird es eng, bekommt sie einen Scrollbalken."""
+        need, room = self.rows.winfo_reqheight(), self.box.winfo_height() - self.plus.winfo_reqheight() - 16
+        if self.result.visible and not self.opened():
+            room = max(110, self.win.winfo_height() // 4)                   # den Rest braucht das Ergebnis
+        high = max(1, min(need, max(90, int(room * .5)) if self.opened() else max(60, room)))
+        self.canvas.config(height=high, scrollregion=(0, 0, 1, need))
+        if need > high:
+            self.bar.pack(side="right", fill="y", before=self.canvas)
+        else:
+            self.bar.pack_forget()
+
+    def _text(self, i):
+        return self.data.title(i).replace("\n", " / ") + (f"  [{t(finder.DES)}]" if self.data.mods[i][1] else "")
+
+    # ---------- Liste hinter „+“ ----------
+    def opened(self):
+        return bool(self.menu.winfo_manager())
+
+    def toggle(self, on=None):
+        on = not self.opened() if on is None else on
+        self.filter.delete(0, "end")
+        if on:
+            self.menu.pack(fill="both", expand=True, pady=(8, 0))
+            self.filter.focus_set()
+        else:
+            self.menu.pack_forget()
+        if self.target:
+            self._list()
+            self.arrange()
+
+    def _list(self):
+        """Alle noch nicht gewählten Modifier, die das Item haben kann, beliebte zuerst."""
+        self.timer = None
+        self.plus.config(text=t("– Liste schließen") if self.opened() else t("+ Modifier hinzufügen"))
+        if self.opened() or any(i not in self.picks for i in self.target.mods):
+            self.plus.pack(anchor="w", pady=(8, 0), **({"before": self.menu} if self.opened() else {}))
+        else:
+            self.plus.pack_forget()                 # dieses Item hat keine weiteren
+        self.more.delete(0, "end")
+        self.choice = []
+        if not self.opened():
+            return
+        for side, found in self.data.groups(self.target, self.filter.get()):
+            found = [i for i in found if i not in self.picks]
+            if found:
+                self._line(t(self.SIDE[side]), None)
+            for i in sorted(found, key=lambda i: self.stars.index(i) if i in self.stars else 99):
+                self._line("    " + self._text(i) + ("  ★" if i in self.stars else ""), i)
+        if not self.choice:
+            self._line(t("Kein passender Modifier. Dieses Item kann ihn nicht haben."), None)
+
+    def _line(self, text, i):
+        self.more.insert("end", text)
+        self.choice.append(i)
+        if i is None:
+            self.more.itemconfig("end", fg=GOLD, selectbackground=PANEL)
+
+    def _to_list(self):
+        k = next((k for k, i in enumerate(self.choice) if i is not None), None)
+        if k is not None:
+            self.more.focus_set()
+            self.more.activate(k)
+            self.more.selection_set(k)
+        return "break"
+
+    def _add_first(self):
+        if self.timer:                              # schneller Enter gedrückt, als die Liste gefiltert ist
+            self.win.after_cancel(self.timer)
+            self._list()
+        if self.filter.get().strip():
+            self._add_at(next((k for k, i in enumerate(self.choice) if i is not None), -1))
+
+    def _add_at(self, k):
+        if 0 <= k < len(self.choice) and self.choice[k] is not None:
+            self.add(self.choice[k])
+
+    def add(self, i):
+        """Modifier übernehmen. Die Liste bleibt für weitere offen."""
+        self.picks[i] = self.data.pick(i)
+        self.picks[i].sure = i in self.target.sure
+        if not self._fits():
+            del self.picks[i]
+            return self.say(t("Mehr Werte nimmt die Trade-Seite in einer Suche nicht an. Entferne erst einen Modifier."), True)
+        self.say()
+        self.changed()
+        at = self.more.yview()[0] if not self.filter.get() else 0
+        self.filter.delete(0, "end")
+        self._fill()
+        self.more.yview_moveto(at)
+        self.win.update_idletasks()
+        self._show_row(i)
+
+    def _show_row(self, i):
+        """Neue Zeile in den sichtbaren Teil der Tabelle holen."""
+        y, need = self.inputs[i][0].winfo_y(), max(1, self.rows.winfo_reqheight())
+        top = self.canvas.yview()[0] * need
+        if not top <= y < top + self.canvas.winfo_height() - 24:
+            self.canvas.yview_moveto(max(0, y - 24) / need)
+
+    def remove(self, i):
+        self.picks.pop(i, None)
+        self.say()
+        self.changed()
+        self._fill()
 
     def _row(self, i, n):
-        """Ein Modifier je Zeile: Haken und Text, daneben Stufe, Mindestwert, möglicher Bereich und Pflicht."""
-        var = tk.BooleanVar(value=i in self.picks)
-        text = self.data.title(i).replace("\n", " / ") + (f"  [{t(finder.DES)}]" if self.data.mods[i][1] else "") + ("  ★" if i in self.stars else "")
-        c = check(self.rows, text, var, lambda: self._ticked(i, var, c, n), GOLD if var.get() else TEXT)
-        c.config(wraplength=340, font=(FONT, 9))
-        c.grid(row=n, column=0, rowspan=len(self.data.mods[i][2]), sticky="w")
-        if i in self.picks:
-            self._inputs(i, n)
-        return len(self.data.mods[i][2])
-
-    def _drop(self, n):
-        for c in self.inputs.pop(n, []):
-            c.destroy()
-
-    def _ticked(self, i, var, c, n):
-        if not var.get():
-            self.picks.pop(i, None)
-            self._drop(n)
-            self.say()
-        else:
-            self.picks[i] = self.data.pick(i)
-            self.picks[i].sure = i in self.target.sure
-            if not self._fits():
-                del self.picks[i]
-                var.set(False)
-                self.say(t("Mehr Werte nimmt die Trade-Seite in einer Suche nicht an. Entferne erst einen Haken."), True)
-                return
-            self.say()
-            self._inputs(i, n)
-        c.config(fg=GOLD if var.get() else TEXT)
-
-    def _inputs(self, i, n):
+        """Ein Modifier je Zeile: Text, Stufe, Mindestwert, möglicher Bereich, Pflicht und ✕ zum Entfernen."""
         pick, boxes, g = self.picks[i], [], self.rows
-        self._drop(n)
-        made = self.inputs[n] = []
+        name = label(g, self._text(i), GOLD, 9, wrap=360)
+        name.grid(row=n, column=0, rowspan=len(pick.parts), sticky="w", pady=2)
+        gone = label(g, "✕", DIM, 10, cursor="hand2", padx=6)
+        gone.grid(row=n, column=5, padx=(4, 0))
+        gone.bind("<ButtonRelease-1>", lambda e: self.remove(i))
+        made = self.inputs[i] = [name]
 
         def put(w, row, column, **k):
             made.append(w)
@@ -2393,6 +2545,7 @@ class Finder:
             def chosen(e):
                 pick.auto = False
                 pick.set_tier(tiers.current() - 1 if tiers.current() else None)
+                self.changed()
                 tiers.selection_clear()
                 for p, b in boxes:
                     b.delete(0, "end")
@@ -2406,14 +2559,15 @@ class Finder:
                 low, high = p.shown_span
                 v = p.least if p.limit is not None or not pick.sure else low
                 b.insert(0, "" if v is None else num(v))
-                b.bind("<KeyRelease>", lambda e, p=p, b=b: (setattr(pick, "auto", False), self._typed_value(p, b, pick.sure)))
+                b.bind("<KeyRelease>", lambda e, p=p, b=b: self._value_typed(pick, p, b, e))
                 b.bind("<Return>", lambda e: self.search())
                 boxes.append((p, b))
                 put(label(g, f"{num(low)} – {num(high)}" if low != high else num(low), DIM, 9), r, 3, sticky="w")
             if not pick.sure:                       # was jedes Exemplar hat, muss niemand verlangen
                 must = tk.BooleanVar(value=p.must)
-                c = put(check(g, "", must, lambda p=p, v=must: (setattr(p, "must", v.get()), setattr(pick, "auto", False))), r, 4)
+                c = put(check(g, "", must, lambda p=p, v=must: (setattr(p, "must", v.get()), setattr(pick, "auto", False), self.changed())), r, 4)
                 c.var = must
+        return len(pick.parts)
 
     @staticmethod
     def _number(text):
@@ -2423,6 +2577,16 @@ class Finder:
         if v is not None and not abs(v) < 1e7:
             raise ValueError
         return v
+
+    def _value_typed(self, pick, p, b, e):
+        pick.auto = False
+        old = p.limit
+        self._typed_value(p, b, pick.sure)
+        if p.limit != old:
+            if pick.tier is not None:               # eigener Wert, die gewählte Stufe gilt nicht mehr
+                pick.tier = None
+                next(x for x in self.inputs[self.data.mods.index(pick.row)] if x.winfo_class() == "TCombobox").current(0)
+            self.changed()
 
     def _typed_value(self, p, b, sure=False):
         try:
@@ -2464,15 +2628,15 @@ class Finder:
         except ValueError:
             return self.say(t("Bitte nur Zahlen eingeben, z. B. 25 oder 7,5."), True)
         if not it.mods and not it.base:
-            return self.say(t("Hake mindestens einen Modifier an, sonst passt jedes Item dieser Art."), True)
+            return self.say(t("Füge mindestens einen Modifier hinzu, sonst passt jedes Item dieser Art."), True)
         if not trade.Client.fits(it, it.mods):
-            return self.say(t("Mehr Werte nimmt die Trade-Seite in einer Suche nicht an. Entferne erst einen Haken."), True)
+            return self.say(t("Mehr Werte nimmt die Trade-Seite in einer Suche nicht an. Entferne erst einen Modifier."), True)
         if not self.app.parser or not self.app.client:
             return self.say(t("Daten werden noch geladen, bitte gleich noch einmal."), True)
         self.say()
         if web:
             return win.open_url(self.app.client.search_url(it, self.app.cfg["status"]))
-        self.app.item = it
+        self.app.item = self.sent = it
         self.app.overlay.hide()
         self.result.show_item(it, None)
         self.app.search(exact=True)

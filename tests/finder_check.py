@@ -46,7 +46,8 @@ a.search = lambda **k: got.append((a.item, k)); win.open_url = urls.append
 f = a.finder; a.root.update(); assert f.win.winfo_ismapped()
 f.search(); assert not got and f.note.cget("text"), (got, f.target, f.note.cget("text"))
 f.name.insert(0, "heart of the"); f._typed(type("E", (), {"keysym": "e"})); assert f.list.get(0).strip().startswith(("Herz des Abgrunds", "Heart of the Well")); f._take(); a.root.update()
-assert f.target.name == "Heart of the Well" and len(f.rows.winfo_children()) > 50
+assert f.target.name == "Heart of the Well" and not f.picks and not f.more.size() and not f.opened()
+f.plus.invoke(); a.root.update(); assert f.opened() and f.more.size() > 50; f._escape(); assert not f.opened()
 f.search(); assert got[-1][0].name == "Heart of the Well" and got[-1][1] == {"exact": True} and a.finder.result.visible and not a.overlay.visible; f.result.hide()
 f.kind.current(n("Boots")); f._kind_changed(); auto = {D.title(i) for i in f.picks}; assert len(auto) == 2 and all(p.auto for p in f.picks.values()) and "★" in f.note.cget("text"), auto
 f.kind.current(n("Rings")); f._kind_changed(); assert len(f.picks) == 2 and {D.title(i) for i in f.picks} != auto and "nicht haben" not in f.note.cget("text")       # Vorauswahl wechselt still mit
@@ -57,14 +58,15 @@ for c, x in enumerate(D.classes):                                               
 f.kind.current(n("Boots")); f._kind_changed(); f.picks.clear(); f._fill(); f.search(); assert len(got) == 1                # ohne Haken passt jedes Item
 def tick(words, side=0):
     i = next(i for s, g in D.groups(f.target, words) for i in g if s == side and i not in f.picks)
-    f.filter.delete(0, "end"); f.filter.insert(0, words); f._fill()
-    c = next(w for w in f.rows.winfo_children() if w.winfo_class() == "Checkbutton" and w.cget("text").startswith(f.data.title(i).replace("\n", " / ")))
-    c.invoke(); a.root.update(); return i
+    f.toggle(True); f.filter.insert(0, words); f._list(); k = f.choice.index(i); assert f.more.get(k).strip().startswith(D.title(i).replace("\n", " / "))
+    f._add_at(f.choice.index(None)); f._add_at(k); a.root.update(); assert f.opened() and (i not in f.picks or i not in f.choice and i in f.inputs); return i
 i = tick("movement speed"); assert i in f.picks; f.search(); assert len(got) == 2 and len(got[-1][0].mods) == 1
 count = 1
 for side in (0, 1) * 12:
     before = len(f.picks); tick("", side); count += len(f.picks) > before
 it = f.item(); assert C.fits(it, it.mods) and count < 20 and "Trade" in f.note.cget("text") or "trade" in f.note.cget("text")     # Grenze greift
+f.remove(i); assert i not in f.picks and i in f.choice and i not in f.inputs; tick("movement speed"); assert i in f.picks or f.note.cget("text")
+need = f.rows.winfo_reqheight(); assert f.canvas.winfo_height() <= need and f.more.winfo_height() > 80 and f.more.winfo_rooty() + f.more.winfo_height() <= f.win.winfo_rooty() + f.win.winfo_height(), (need, f.canvas.winfo_height(), f.more.winfo_height())
 f.search(web=True); q = json.loads(urllib.parse.unquote(urls[0].split("?q=")[1]))["query"]; assert q["filters"]["type_filters"]["filters"]["category"]["option"] == "armour.boots"
 f.kind.current(n("Rings")); f._kind_changed(); assert i not in f.picks and f.note.cget("text")        # ungültige fallen weg, mit Hinweis
 assert f.result._verdict({"relaxed": False}, {}) is None
@@ -75,8 +77,8 @@ a = app.App(hotkeys=False); a.parser = Parser(trade.reference("stats"), trade.re
 f = a.finder; f._show(v); a.root.update(); assert set(f.picks) == set(v.sure) and not f.item().mods
 f.search(); assert got and got[-1].name == "Ventor's Gamble"
 def put(text, words="to maximum life"):
-    i = next(i for s, g in D.groups(v, words) for i in g if s == 3); n = next(int(w.grid_info()["row"]) for w in f.rows.winfo_children() if w.winfo_class() == "Checkbutton" and w.grid_info()["column"] == 0 and w.cget("text") == D.title(i))
-    b = next(w for w in f.inputs[n] if w.winfo_class() == "Entry"); old = b.get(); b.delete(0, "end"); b.insert(0, text); f._typed_value(f.picks[i].parts[0], b, True); return old
+    i = next(i for s, g in D.groups(v, words) for i in g if s == 3);
+    b = next(w for w in f.inputs[i] if w.winfo_class() == "Entry"); old = b.get(); b.delete(0, "end"); b.insert(0, text); f._typed_value(f.picks[i].parts[0], b, True); return old
 assert put("50") == "0"; it = f.item(); assert [m.manual for m in it.mods] == [50] and "50" in (it.mods[0].shown or it.mods[0].text), it.mods
 q = C.build_query(None, it, it.mods, 1, 0, {}); assert q["stats"][0]["filters"][0]["value"] == {"min": 50}
 put("0"); assert not f.item().mods; put("-5", "rarity"); assert f.item().mods[0].manual == -5 and "-5" in f.item().mods[0].text
@@ -155,8 +157,14 @@ a.finder.result._leave_out(it.mods[0]); wait(lambda: a.history[0]["kind"] == "re
 assert not it.mods[0].enabled and a.history[0]["data"]["before"][0] == "100 ex" and "100 ex" in a.finder.result.info.cget("text")
 c.limiter.left = lambda: (0, 9); n = len(asked); a.compare_mods(a.history[0]); wait(lambda: a.history[0]["data"]["without"]["note"]); assert len(asked) == n       # Limit: keine Anfrage
 # Ergebnis und Auswahl stehen im selben Bereich, Strg+E nutzt weiter das Preisfenster
-f = a.finder; assert f.result.visible and not a.overlay.visible; f.result._search(); f.result.hide(); assert not f.result.visible and f.win.winfo_ismapped()
+f = a.finder; assert f.result.visible and not a.overlay.visible; f.result.hide(); assert not f.result.visible and f.win.winfo_ismapped()
 real = a.parser.parse("Item Class: Boots\nRarity: Rare\nTest\nRough Greaves\n--------\n+50 to maximum Life"); a.item = real; assert a.view is a.overlay; a.item = it; assert a.view is f.result
-f._show(boots); q = pick(boots, "movement speed", 0, 2); k = D.mods.index(q.row); f.picks = {k: q}; f._fill(); f.search(); f.result.rows[0][2].delete(0, "end"); f.result.rows[0][2].insert(0, "10"); f.result._search(); assert f.picks[k].parts[0].limit == 10
-f.result.rows[0][1].set(False); f.result._search(); assert not f.picks
+f._show(boots); q = pick(boots, "movement speed", 0, 2); k = D.mods.index(q.row); f.picks = {k: q}; f._fill(); f.search(); a.root.update(); m = f.app.item.mods[0]; W = f.win
+assert f.result.win.winfo_ismapped() and f.box.winfo_ismapped() and f.result.win.winfo_rooty() >= f.box.winfo_rooty() + f.box.winfo_height() and W.winfo_reqheight() <= 940        # Ergebnis unter der Auswahl
+f.toggle(True); a.root.update(); assert not f.result.win.winfo_ismapped() and f.result.visible; f._escape(); a.root.update(); assert f.result.win.winfo_ismapped() and f.result.title.cget("text") == a.item.title
+f.result._lower(m, 10); assert f.picks[k].parts[0].limit == 10 and [w.get() for w in f.inputs[k] if w.winfo_class() == "Entry"] == ["10"]
+b = next(w for w in f.inputs[k] if w.winfo_class() == "Entry"); b.insert("end", "5"); f._value_typed(f.picks[k], f.picks[k].parts[0], b, None); assert f.result.title.cget("text") != a.item.title
+f.picks[k].set_tier(1); f._fill(); combo = next(w for w in f.inputs[k] if w.winfo_class() == "TCombobox"); assert combo.get().startswith("T2: ") and len(combo["values"]) == len(f.picks[k].row[3]) + 1
+b = next(w for w in f.inputs[k] if w.winfo_class() == "Entry"); b.delete(0, "end"); b.insert(0, "12"); f._value_typed(f.picks[k], f.picks[k].parts[0], b, None); assert f.picks[k].tier is None and combo.current() == 0       # eigener Wert löst die Stufe ab
+f.result._leave_out(m); assert not f.picks and f.result.title.cget("text") == a.item.title; f._escape(); a.root.update(); assert not f.result.visible and not f.result.win.winfo_ismapped()
 a.root.destroy(); print("Item-Suche-Prüfung bestanden")
