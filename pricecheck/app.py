@@ -2007,6 +2007,7 @@ class Finder:
     def __init__(self, app):
         self.app, self.data, self.target, self.sent = app, finder.Data(), None, None
         self.picks, self.props, self.hits, self.timer = {}, {}, [], None
+        self.filled = None                          # Name, den das Tool beim Einfügen selbst eingetragen hat
         self.stars = []                             # beliebte Modifier der gewählten Itemart
         self.inputs, self.choice = {}, []           # Modifier -> Eingabefelder, Zeilen der Auswahlliste
         w = self.win = tk.Frame(app.root, bg=BG, padx=16, pady=12, highlightthickness=1, highlightbackground=LINE)
@@ -2218,6 +2219,7 @@ class Finder:
         self.clear()
         if unique:
             self.name.insert(0, self.data.describe(name)[0])
+            self.filled = self.name.get()
         else:
             self.kind.current(c)
             self._variants(v)
@@ -2256,6 +2258,7 @@ class Finder:
         target, picks, props, left, name = got
         self.clear()
         self.name.insert(0, it.shown_name or it.name or self.data.describe(name)[0] if it.rarity == "Unique" else self.data.describe(name)[0])
+        self.filled = self.name.get()
         if len(name) > 5:
             self.kind.current(name[5])
             self._variants(name[6])
@@ -2280,6 +2283,9 @@ class Finder:
     def _typed(self, e):
         if e.keysym in ("Up", "Down", "Return", "Escape"):
             return
+        if self.name.get() == self.filled:          # Loslassen von Strg+V nach dem Einfügen ist keine Eingabe
+            return
+        self.filled = None
         self.hits = self.data.find(self.name.get())
         self.list.delete(0, "end")
         for i, n in enumerate(self.hits):

@@ -51,6 +51,26 @@ bo = D.by_class(n("Boots")); got = D.guide(bo, [["Boots", "18% increased Mana Co
 # Zwei Zeilen ohne Zahl sind ein Modifier: ein Suchwert, ein Kästchen
 vamp = next(i for i in D.by_class(n("Two Hand Swords")).mods if D.mods[i][2][0][0] == "Your Sand Disks are Vampiric"); vp = D.pick(vamp); assert [p.twin for p in vp.parts] == [False, True]
 assert [m.ids for m in finder.build(sw, [vp], {}).mods] == [vp.parts[0].ids]; vp.parts[0].must = True; assert finder.build(sw, [vp], {}).mods[0].key
+HELM = """Item Class: Helmets
+Rarity: Rare
+Rift Glance
+Brigand Mask
+--------
+Evasion Rating: 163
+Energy Shield: 50
+--------
+Item Level: 75
+--------
+{ Prefix Modifier "a" (Tier: 7) }
++58(40-59) to maximum Life
+{ Prefix Modifier "b" (Tier: 3) }
++91(90-104) to maximum Mana
+{ Prefix Modifier "c" (Tier: 1) }
+19(16-19)% increased Rarity of Items found
+{ Suffix Modifier "d" (Tier: 2) }
++39(36-40)% to Cold Resistance
+{ Suffix Modifier "e" (Tier: 1) }
++2 to Level of all Minion Skills"""
 # Helm mit fester Basis, fünf Werten und drei Pflichtwerten passt in eine Suche
 he = D.by_class(*(x := D.names_of("Brigand Mask")[0])[5:7], x); hp = []
 for w, side, v, must in (("maximum life", 0, 52, 0), ("maximum mana", 0, 81, 0), ("rarity of items", 0, 17, 1), ("cold resistance", 1, 35, 1), ("all minion skills", 1, 2, 1)):
@@ -210,5 +230,9 @@ f.picks[k].set_tier(1); f._fill(); combo = next(w for w in f.inputs[k] if w.winf
 b = next(w for w in f.inputs[k] if w.winfo_class() == "Entry"); b.delete(0, "end"); b.insert(0, "12"); f._value_typed(f.picks[k], f.picks[k].parts[0], b, None); assert f.picks[k].tier is None and combo.current() == 0       # eigener Wert löst die Stufe ab
 f.result._leave_out(m); assert not f.picks and f.result.title.cget("text") == a.item.title; f._escape(); a.root.update(); assert not f.result.visible and not f.result.win.winfo_ismapped()
 f._show(D.by_class(next(i for i, c in enumerate(D.classes) if c[0] == "Two Hand Swords"))); f.picks = {vamp: D.pick(vamp)}; f._fill(); assert sum(w.winfo_class() == "Checkbutton" for w in f.inputs[vamp]) == 1
+# Strg+V loslassen nach dem Einfügen ändert nichts: keine feste Basis, Ausweichen bleibt
+up = type("E", (), {"keysym": "v"}); clip[0] = HELM; f.paste(); f._typed(up); f._typed(type("E", (), {"keysym": "Control_L"})); assert not f.hits and not f.list.winfo_ismapped()
+got = {m.prop: m.value for m in f.item().mods if m.prop}; assert f.target.base == "" and got["ev"] == 176.04, got
+f.name.insert("end", "x"); f._typed(up); f.name.delete(0, "end"); f.name.insert(0, "Brigand Mask"); f._typed(up); assert f.hits; f._take(); assert f.target.base == "Brigand Mask"           # selbst getippt: weiter mit Basis
 assert f.win.winfo_children().index(f.hint) < f.win.winfo_children().index(f.list) and f.hint.winfo_ismapped()           # Trefferliste liegt über dem Hinweis
 a.root.destroy(); print("Item-Suche-Prüfung bestanden")

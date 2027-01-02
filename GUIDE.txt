@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.59 (test version)
+LootScale – PoE2 Price Checker 0.9.60 (test version)
 
 Up to 0.9.46 the tool was just called "PoE2 Price Checker". The exe is still PoE2PriceChecker.exe, so shortcuts and updates keep working.
 
