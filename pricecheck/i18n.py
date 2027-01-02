@@ -1,5 +1,6 @@
 """Deutsch/Englisch. Schlüssel ist der deutsche Text, {name} sind Platzhalter."""
-import ctypes
+import os
+import sys
 
 EN = {
     # Hauptfenster
@@ -54,6 +55,8 @@ EN = {
     "Bereit. {n} Kurse geladen um {time}.": "Ready. {n} rates loaded at {time}.",
     "GeForce Now: Items aus der Websuche holen": "GeForce Now: get items from the web search",
     "Code": "Code",
+    "Kopierte Items automatisch prüfen": "Check copied items automatically",
+    "Item im Spiel mit Strg+C kopieren, der Preis erscheint hier.": "Copy an item in the game with Ctrl+C, the price shows up here.",
     "Link kopieren": "Copy link",
     "Neuer Code": "New code",
     "Den Link in GeForce Now im Browser von Steam öffnen und kopierte Items dort einfügen. Der Preis erscheint hier. Die Itemtexte laufen dafür kurz über derdiek.de.":
@@ -180,6 +183,10 @@ lang = "de"
 
 
 def system_language():
+    if sys.platform != "win32":
+        code = next((v for k in ("LC_ALL", "LC_MESSAGES", "LANG") if (v := os.environ.get(k))), "")
+        return "de" if code.startswith("de") else "en"
+    import ctypes
     return "de" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x07 else "en"
 
 

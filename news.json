@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.51",
+  "de": ["GeForce Now: Das Preisfenster bleibt offen, bis du es schließt, egal wie \"Preisfenster schließen\" eingestellt ist"],
+  "en": ["GeForce Now: the price window stays open until you close it, whatever \"Close price window\" is set to"]},
  {"version": "0.9.50",
   "de": ["Neu für GeForce Now: Items in der Websuche einfügen, der Preis erscheint im Programm auf deinem PC", "Strg+E liest Currency Exchange und Remnants auch im Fenster von GeForce Now"],
   "en": ["New for GeForce Now: paste items into the web search and see the price in the program on your PC", "Ctrl+E also reads the Currency Exchange and Remnants in the GeForce Now window"]},

@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.50 (Testversion)
+LootScale – PoE2 Price Checker 0.9.51 (Testversion)
 
 Bis 0.9.46 hieß das Tool nur "PoE2 Price Checker". Die exe heißt weiter PoE2PriceChecker.exe, damit Verknüpfungen und Updates klappen.
 
@@ -58,6 +58,7 @@ Läuft das Spiel in GeForce Now, startest du das Tool auf deinem eigenen PC:
 1. Im Hauptfenster "GeForce Now: Items aus der Websuche holen" einschalten und "Link kopieren" klicken.
 2. In GeForce Now den Browser von Steam öffnen und den Link dort mit Strg+V einfügen. Der Code ist dann schon eingetragen.
 3. Item im Spiel mit Strg+C kopieren und auf der Seite mit Strg+V einfügen. Den Preis zeigt das Tool auf deinem PC.
+   Das Fenster bleibt offen, bis du es mit ✕ schließt oder das nächste Item einfügst.
 Der Itemtext läuft dafür kurz über derdiek.de und wird dort gelöscht, sobald das Tool ihn abholt.
 Im Currency Exchange und am Remnant liest Strg+E das Streambild direkt. Je schärfer der Stream, desto besser klappt das.
 Mit GeForce Now selbst ist das noch nicht getestet. Rückmeldungen helfen!

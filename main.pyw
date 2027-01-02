@@ -2,7 +2,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pricecheck import i18n, update, win
+from pricecheck import i18n, update
+from pricecheck.system import win
 from pricecheck.app import App, load_config
 
 if __name__ == "__main__":

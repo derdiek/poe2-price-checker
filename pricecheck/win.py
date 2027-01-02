@@ -3,9 +3,13 @@ import ctypes
 import os
 import threading
 import time
+import webbrowser
 from ctypes import wintypes as w
+from pathlib import Path
 
 from .i18n import t
+
+SCREEN = True           # Taste im Spiel und Lesen vom Bildschirm
 
 u32 = ctypes.WinDLL("user32", use_last_error=True)
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -52,6 +56,19 @@ class _U(ctypes.Union):
 
 class INPUT(ctypes.Structure):
     _fields_ = [("type", w.DWORD), ("u", _U)]
+
+
+def attach(root):
+    """-> Schriftart"""
+    try:
+        root.iconbitmap(default=str(Path(__file__).with_name("icon.ico")))      # gilt für alle Fenster
+    except Exception:
+        pass
+    return "Segoe UI"
+
+
+def open_url(url):
+    webbrowser.open(url)
 
 
 def set_dpi_aware():

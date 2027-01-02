@@ -4,22 +4,22 @@ import queue
 import threading
 import time
 import tkinter as tk
-import webbrowser
 from datetime import datetime
 from pathlib import Path
 from tkinter import ttk
 
-from . import compare as cmp, i18n, link, scan, trade, update, win
+from . import compare as cmp, i18n, link, scan, trade, update
 from .german import is_german
 from .i18n import decimal, t
 from .item import PROP_LABEL, ParseError, Parser
 from .paths import DATA
+from .system import win
 from .version import VERSION
 
 CONFIG = DATA / "config.json"
 DEFAULTS = {"league": "", "hotkey": "Ctrl+E", "discount": 10, "status": "securable", "base_only": False,
             "scrap_below": 1.0, "close": "time", "hide_after": 3.0, "updates": True, "language": "", "positions": {}, "config_version": 2,
-            "cloud": False, "code": ""}
+            "cloud": False, "code": "", "watch": True}
 STATUS = {"Sofortkauf": "securable", "Sofortkauf + Handel": "available", "Alle (auch offline)": "any"}
 UPDATE_ERROR = {"net": "Der Download hat nicht geklappt. Versuch es später noch einmal.",
                 "damaged": "Die geladene Datei ist unvollständig oder verändert. Es wurde nichts installiert.",
@@ -46,6 +46,7 @@ HISTORY = 10
 RESERVE = 4         # so viele Prüfungen lässt die Belohnungsliste für Items übrig
 PAUSE = 15          # längere Wartezeiten (s) überbrückt die Belohnungsliste nicht
 CLOSE = ("time", "release", "never")
+CLIP = 500          # so oft (ms) sieht die Linux-Version nach, ob ein Item kopiert wurde
 GRACE = 0.25        # beim Schließen durch Loslassen: Zeit, um mit der Maus ins Fenster zu kommen oder kurz hinauszurutschen
 FEW = 3             # ab so wenigen freien Prüfungen warnt das Preisfenster
 FADED = 0.75        # Deckkraft, solange die Maus nicht im Fenster ist
@@ -120,24 +121,25 @@ class App:
         self.item = None
         self.history = []            # zuletzt geprüfte Items, neuestes zuerst
         self.root = tk.Tk()
-        try:
-            self.root.iconbitmap(default=str(Path(__file__).with_name("icon.ico")))      # gilt für alle Fenster
-        except tk.TclError:
-            pass
+        global FONT
+        FONT = win.attach(self.root)
         self.root.report_callback_exception = self._callback_error
         self._style()
         self._main_window()
         self.overlay = Overlay(self)
         self.prices_win = PriceList(self)
-        self.tags = Tags(self)
-        self.busy = Busy(self)
+        self.tags, self.busy = (Tags(self), Busy(self)) if win.SCREEN else (Absent(), Absent())
         self.ocr = scan.Ocr()
         self.hot = None
-        if hotkeys:
+        if hotkeys and win.SCREEN:
             self.hot = win.HotkeyThread(self._hotkeys(), lambda: self.post(self._close),
                                         lambda: self.overlay.visible or self.prices_win.visible or self.tags.visible, lambda m: self.post(self.set_status, m, True))
             self.hot.start()
-        threading.Thread(target=self.ocr.start, daemon=True).start()
+        if win.SCREEN:
+            threading.Thread(target=self.ocr.start, daemon=True).start()
+        elif hotkeys:
+            self.copied = win.Clipboard(time.monotonic())
+            self.root.after(CLIP, self._look_at_clipboard)
         threading.Thread(target=self._startup, daemon=True).start()
         self.root.after(30, self._pump)
         self.locked_until = self.scan_no = 0
@@ -233,6 +235,12 @@ class App:
         for ev in ("<Return>", "<FocusOut>"):
             self.hide_after.bind(ev, lambda _: self._hide_changed())
         self._show_close()
+        if not win.SCREEN:                          # keine Taste, und das Preisfenster bleibt offen
+            for w in r.grid_slaves(row=3) + r.grid_slaves(row=6):
+                w.grid_remove()
+            self.watch = tk.BooleanVar(value=self.cfg["watch"])
+            check(r, t("Kopierte Items automatisch prüfen"), self.watch, self._watch_changed).grid(
+                row=3, column=0, columnspan=2, sticky="w", pady=(6, 2))
         self.base_only = tk.BooleanVar(value=self.cfg["base_only"])
         check(r, t("Nur exakt gleiche Basis vergleichen"), self.base_only, self._base_changed).grid(
             row=7, column=0, columnspan=2, sticky="w", pady=(6, 2))
@@ -258,7 +266,22 @@ class App:
             r.geometry(f"+{p[0]}+{p[1]}")
         self._hint()
 
+    def _watch_changed(self):
+        self.cfg["watch"] = self.watch.get()
+        self.save()
+        self._hint()
+
+    def _look_at_clipboard(self):
+        """Nur Linux: ein im Spiel kopiertes Item gleich prüfen. Anderer Text wird nicht beachtet."""
+        self.root.after(CLIP, self._look_at_clipboard)
+        text = self.copied.fresh(time.monotonic())
+        if text and self.cfg["watch"] and self.parser and link.ITEM.match(text):
+            self.check_text(text, None)
+
     def _hint(self):
+        if not win.SCREEN:
+            self.hint.config(text=t("Item im Spiel mit Strg+C kopieren, der Preis erscheint hier.") if self.cfg["watch"] else "")
+            return
         self.hint.config(text=t("Im Spiel {key}: Maus auf dem Item oder im Remnant.\nEsc schließt die Anzeige.",
                                 key=self.cfg["hotkey"]))
 
@@ -326,6 +349,7 @@ class App:
         hwnd = win.foreground()
         own = not hwnd or win.is_own(hwnd)
         self.check_text(text, None if own else (win.window_rect(hwnd), win.cursor(), hwnd))
+        self.overlay.pinned = True                  # hier hält niemand die Taste: offen bis zum Schließen
 
     # ---------- Version und Updates ----------
     def _show_update(self):
@@ -399,7 +423,7 @@ class App:
         threading.Thread(target=work, daemon=True).start()
 
     def _download_page(self):
-        webbrowser.open(update.SITE + ("price-checker/" if i18n.lang == "de" else "en/price-checker/"))
+        win.open_url(update.SITE + ("price-checker/" if i18n.lang == "de" else "en/price-checker/"))
 
     def start_update(self):
         if not update.can_replace():
@@ -937,13 +961,22 @@ def entry(parent, width):
 
 def button(parent, text, cmd):
     return tk.Button(parent, text=text, command=cmd, bg=LINE, fg=GOLD, activebackground=GOLD, activeforeground=BG,
-                     relief="flat", bd=0, padx=12, pady=5, font=(FONT, 10), cursor="hand2")
+                     relief="flat", bd=0, padx=12, pady=5, font=(FONT, 10), cursor="hand2",
+                     **({} if win.SCREEN else {"highlightthickness": 0}))      # unter Linux sonst mit hellem Rand
 
 
 def check(parent, text, var, cmd=None, fg=TEXT):
     return tk.Checkbutton(parent, text=text, variable=var, command=cmd, bg=parent["bg"], fg=fg, selectcolor=PANEL,
                           activebackground=parent["bg"], activeforeground=GOLD, bd=0, highlightthickness=0,
                           font=(FONT, 10), anchor="w", justify="left")
+
+
+class Absent:
+    """Steht für Fenster, die es nur mit Bildschirm-Lesen gibt."""
+    visible = False
+
+    def hide(self):
+        pass
 
 
 class Movable:
@@ -1128,7 +1161,7 @@ class Overlay(Movable):
 
     def __init__(self, app):
         self.app = app
-        self.visible = False
+        self.visible = self.pinned = False
         self.game = None
         self.url = None
         self.rows = []
@@ -1186,7 +1219,7 @@ class Overlay(Movable):
         for box in (self.discount, self.status):    # das Auswahlmenü braucht den Fokus, bevor es aufklappt
             box.bind("<ButtonPress-1>", lambda e: self.win.focus_force())
         button(foot, t("Suchen"), self._search).pack(side="right")
-        self.web = button(foot, "Web", lambda: self.url and webbrowser.open(self.url))
+        self.web = button(foot, "Web", lambda: self.url and win.open_url(self.url))
         self.web.pack(side="right", padx=6)
 
     # ---------- Fenster ----------
@@ -1209,7 +1242,7 @@ class Overlay(Movable):
 
     def in_use(self):
         """Voll sichtbar und offen lassen: von Hand geöffnet, Menü offen, Eingabe in ein Feld."""
-        return self.game is None or self.app.menu_open() or self.app.typing(self.win)
+        return self.pinned or self.game is None or self.app.menu_open() or self.app.typing(self.win)
 
     def loading(self):
         return any(h["job"] == self.app.job and h["kind"] == "busy" for h in self.app.history)
@@ -1262,7 +1295,7 @@ class Overlay(Movable):
         if keep:
             self._fit()
             return
-        self.visible = False
+        self.visible = self.pinned = False
         self.since = None
         self.fade(1 if not place or win.modifier_down(self.app.cfg["hotkey"]) else FADED)
         self._place(place)
@@ -1522,7 +1555,7 @@ class Overlay(Movable):
             if url := self.app.client.offer_url(l, self.app.cfg["status"]):
                 for c in cells:
                     c.config(cursor="hand2")
-                    c.bind("<ButtonRelease-1>", lambda e, url=url: webbrowser.open(url))
+                    c.bind("<ButtonRelease-1>", lambda e, url=url: win.open_url(url))
         label(g, t("Farbe: wie viele gesuchte Werte passen. Maus auf ein Angebot: Vergleich"), DIM, 8).grid(row=len(order), column=0, columnspan=5, sticky="w", pady=(2, 0))
         label(g, t("Klick auf ein Angebot: auf der Trade-Seite öffnen und dort kaufen"), DIM, 8).grid(row=len(order) + 1, column=0, columnspan=5, sticky="w")
         self._fit()
@@ -1664,7 +1697,7 @@ class Tags:
         c, n = self.canvas, 0
         c.delete("all")
         size = max(11, round(pitch * 0.05))
-        font = ("Segoe UI", -size, "bold")
+        font = (FONT, -size, "bold")
         for name, right, bottom in spots:
             hit = prices.ratio(name)
             text, pair, cur = hit or ("–", "", "")
@@ -1676,7 +1709,7 @@ class Tags:
             item = c.create_text(right - size * 0.45, y, text=text, anchor="e", font=font, fill=color)
             l, t_, r, b = c.bbox(item)
             if pair:
-                small = c.create_text(l - size * 0.55, y, text=pair, anchor="e", font=("Segoe UI", -max(10, round(size * 0.85))), fill=DIM if name in none else self.COLOR.get(cur, DIM))
+                small = c.create_text(l - size * 0.55, y, text=pair, anchor="e", font=(FONT, -max(10, round(size * 0.85))), fill=DIM if name in none else self.COLOR.get(cur, DIM))
                 l = c.bbox(small)[0]
             c.create_rectangle(l - size * 0.35, y - size * 0.66, r + size * 0.35, y + size * 0.66, fill=BG, outline=LINE)
             c.tag_raise(item)
@@ -1684,7 +1717,7 @@ class Tags:
                 c.tag_raise(small)
         x, y = max(s[1] for s in spots), min(s[2] for s in spots) - pitch * 0.3         # über der rechten Spalte ist Platz
         text = t("Kurse von {time}", time=f"{datetime.fromtimestamp(prices.stamp):%H:%M}") + (" …" if loading else "")
-        item = c.create_text(x - size * 0.45, y, text=text, anchor="e", font=("Segoe UI", -size), fill=DIM)
+        item = c.create_text(x - size * 0.45, y, text=text, anchor="e", font=(FONT, -size), fill=DIM)
         l, t_, r, b = c.bbox(item)
         c.create_rectangle(l - size * 0.35, y - size * 0.66, r + size * 0.35, y + size * 0.66, fill=BG, outline=LINE)
         c.tag_raise(item)

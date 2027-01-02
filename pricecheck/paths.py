@@ -14,7 +14,10 @@ def take_over(old, new):
             pass
 
 
-if getattr(sys, "frozen", False):
+if getattr(sys, "frozen", False) and sys.platform != "win32":
+    DATA = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "lootscale"
+    DATA.mkdir(parents=True, exist_ok=True)
+elif getattr(sys, "frozen", False):
     _base = Path(os.environ.get("LOCALAPPDATA") or Path.home())
     DATA = _base / "PoE2PriceChecker"
     DATA.mkdir(parents=True, exist_ok=True)

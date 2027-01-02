@@ -79,7 +79,7 @@ def download(info, progress=lambda part: None):
 
 
 def can_replace():
-    return bool(getattr(sys, "frozen", False))
+    return bool(getattr(sys, "frozen", False)) and sys.platform == "win32"
 
 
 def _side(exe, kind):

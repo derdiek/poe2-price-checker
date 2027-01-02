@@ -1,0 +1,42 @@
+LootScale - PoE2 Price Checker for Linux (test version, 64-bit PC and Steam Deck desktop mode)
+Deutsche Anleitung weiter unten.
+
+START
+1. Unpack the archive and start "lootscale" (double-click, or ./lootscale in a terminal). No installation, no login.
+2. Choose your league. The game must be set to English or German.
+
+GAME ON THIS PC
+Point at an item in the game and press Ctrl+C. LootScale notices the copied item and shows the price.
+It looks at the clipboard twice a second and ignores everything that is not a Path of Exile 2 item.
+You can turn this off with "Check copied items automatically".
+
+GEFORCE NOW
+1. Turn on "GeForce Now: get items from the web search" and click "Copy link".
+2. Open the link in the Steam browser inside GeForce Now.
+3. Copy an item in the game with Ctrl+C and paste it on the page with Ctrl+V. The price shows up on this PC.
+For this the item text briefly passes through derdiek.de and is deleted there as soon as LootScale picks it up.
+
+NOT IN THE LINUX VERSION YET
+Hotkey in the game, prices in the Currency Exchange and for Remnant rewards, automatic updates.
+Settings are in ~/.config/lootscale. To remove LootScale, delete that folder and the program.
+
+------------------------------------------------------------
+
+START
+1. Archiv entpacken und "lootscale" starten (Doppelklick oder ./lootscale im Terminal). Ohne Installation und Anmeldung.
+2. Liga wählen. Das Spiel muss auf Deutsch oder Englisch laufen.
+
+SPIEL AUF DIESEM PC
+Maus im Spiel auf ein Item und Strg+C drücken. LootScale bemerkt das kopierte Item und zeigt den Preis.
+Es sieht zweimal pro Sekunde in die Zwischenablage und beachtet nur Items aus Path of Exile 2.
+Abschalten kannst du das mit "Kopierte Items automatisch prüfen".
+
+GEFORCE NOW
+1. "GeForce Now: Items aus der Websuche holen" einschalten und "Link kopieren" klicken.
+2. Den Link in GeForce Now im Browser von Steam öffnen.
+3. Item im Spiel mit Strg+C kopieren und auf der Seite mit Strg+V einfügen. Der Preis erscheint auf diesem PC.
+Der Itemtext läuft dafür kurz über derdiek.de und wird dort gelöscht, sobald LootScale ihn abholt.
+
+NOCH NICHT IN DER LINUX-VERSION
+Taste im Spiel, Preise im Currency Exchange und für Remnant-Belohnungen, automatische Updates.
+Die Einstellungen liegen in ~/.config/lootscale. Zum Entfernen diesen Ordner und das Programm löschen.
