@@ -17,9 +17,9 @@ if len(sys.argv) > 1:
     for lang, to in (("de", out / "web"), ("en", out.parent / "en" / "price-checker" / "web")):
         to.mkdir(parents=True, exist_ok=True)
         stamp = lambda m: f'{m[1]}?v={hashlib.sha256((W / m[2]).read_bytes()).hexdigest()[:8]}"'      # Browser laden Geändertes sofort neu
-        html = re.sub(r'((?:href|src)="(?:[./\w-]*/)?(page\.css|page\.js|item\.js))"', stamp, (W / f"index.{lang}.html").read_text("utf8"))
+        html = re.sub(r'((?:href|src)="(?:[./\w-]*/)?(page\.css|page\.js|item\.js|link\.js))"', stamp, (W / f"index.{lang}.html").read_text("utf8"))
         (to / "index.html").write_text(html, "utf8", newline="\n")
-    for f in ("item.js", "page.js", "page.css", "data.json", "de.json", "mods.json", "names.json"):
+    for f in ("item.js", "page.js", "link.js", "box.php", "page.css", "data.json", "de.json", "mods.json", "names.json"):
         shutil.copy(W / f, out / "web" / f)
     for f in ("favicon.ico", "apple-touch-icon.png", "icon.svg", "icon-small.svg"):      # aus build_icon.py
         shutil.copy(R / "assets" / f, out / f)

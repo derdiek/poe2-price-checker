@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.50",
+  "de": ["Neu für GeForce Now: Items in der Websuche einfügen, der Preis erscheint im Programm auf deinem PC", "Strg+E liest Currency Exchange und Remnants auch im Fenster von GeForce Now"],
+  "en": ["New for GeForce Now: paste items into the web search and see the price in the program on your PC", "Ctrl+E also reads the Currency Exchange and Remnants in the GeForce Now window"]},
  {"version": "0.9.49",
   "de": ["Werte, die von Minus bis Plus reichen, werden jetzt erkannt, zum Beispiel die Widerstände von Ventor's Gamble"],
   "en": ["Values that range from minus to plus are now recognized, such as the resistances on Ventor's Gamble"]},

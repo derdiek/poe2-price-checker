@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import ttk
 
-from . import compare as cmp, i18n, scan, trade, update, win
+from . import compare as cmp, i18n, link, scan, trade, update, win
 from .german import is_german
 from .i18n import decimal, t
 from .item import PROP_LABEL, ParseError, Parser
@@ -18,7 +18,8 @@ from .version import VERSION
 
 CONFIG = DATA / "config.json"
 DEFAULTS = {"league": "", "hotkey": "Ctrl+E", "discount": 10, "status": "securable", "base_only": False,
-            "scrap_below": 1.0, "close": "time", "hide_after": 3.0, "updates": True, "language": "", "positions": {}, "config_version": 2}
+            "scrap_below": 1.0, "close": "time", "hide_after": 3.0, "updates": True, "language": "", "positions": {}, "config_version": 2,
+            "cloud": False, "code": ""}
 STATUS = {"Sofortkauf": "securable", "Sofortkauf + Handel": "available", "Alle (auch offline)": "any"}
 UPDATE_ERROR = {"net": "Der Download hat nicht geklappt. Versuch es später noch einmal.",
                 "damaged": "Die geladene Datei ist unvollständig oder verändert. Es wurde nichts installiert.",
@@ -76,6 +77,8 @@ def load_config():
         cfg["hide_after"] = DEFAULTS["hide_after"]
     if cfg["close"] not in CLOSE:
         cfg["close"] = DEFAULTS["close"]
+    if not link.valid(cfg["code"]):
+        cfg["code"], cfg["cloud"] = "", False
     if cfg["discount"] not in DISCOUNTS:
         cfg["discount"] = DEFAULTS["discount"]
     if cfg["status"] not in STATUS.values():
@@ -113,6 +116,7 @@ class App:
         self.timer = None
         self.news = self.news_error = None      # Antwort zur neuesten Version, Meldung
         self.news_busy = ""
+        self.link, self.link_ok = None, None     # GeForce Now: Abholer, Verbindung
         self.item = None
         self.history = []            # zuletzt geprüfte Items, neuestes zuerst
         self.root = tk.Tk()
@@ -144,6 +148,7 @@ class App:
         self._watch()
         if hotkeys:
             self.root.after(3000, self._auto_update)
+            self._start_link()
 
     def _hotkeys(self):
         return [(self.cfg["hotkey"], self._hotkey)]
@@ -237,12 +242,15 @@ class App:
             row=9, column=0, columnspan=2, sticky="ew", pady=(0, 4))
         button(r, t("Preisliste öffnen"), lambda: self.prices_win.browse()).grid(
             row=10, column=0, columnspan=2, sticky="ew", pady=(0, 8))
+        self.link_box = tk.Frame(r, bg=BG)
+        self.link_box.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(0, 8))
+        self._show_link()
         self.status = label(r, t("Lade Daten …"), DIM, wrap=330)
-        self.status.grid(row=11, column=0, columnspan=2, sticky="w")
+        self.status.grid(row=12, column=0, columnspan=2, sticky="w")
         self.quota = label(r, "", DIM, wrap=330)
-        self.quota.grid(row=12, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.quota.grid(row=13, column=0, columnspan=2, sticky="w", pady=(4, 0))
         self.news_box = tk.Frame(r, bg=BG)
-        self.news_box.grid(row=13, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.news_box.grid(row=14, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         self._show_update()
         r.protocol("WM_DELETE_WINDOW", self.quit)
         p = self.cfg["positions"].get("main")
@@ -253,6 +261,71 @@ class App:
     def _hint(self):
         self.hint.config(text=t("Im Spiel {key}: Maus auf dem Item oder im Remnant.\nEsc schließt die Anzeige.",
                                 key=self.cfg["hotkey"]))
+
+    # ---------- GeForce Now ----------
+    def _show_link(self):
+        box = self.link_box
+        for w in box.winfo_children():
+            w.destroy()
+        box.columnconfigure(1, weight=1)
+        self.cloud = tk.BooleanVar(value=self.cfg["cloud"])
+        check(box, t("GeForce Now: Items aus der Websuche holen"), self.cloud, self._cloud_changed).grid(
+            row=0, column=0, columnspan=3, sticky="w")
+        self.link_state = None
+        if not self.cfg["cloud"]:
+            return
+        label(box, t("Code")).grid(row=1, column=0, sticky="w", padx=(24, 8))
+        label(box, link.shown(self.cfg["code"]), GOLD, 13, True).grid(row=1, column=1, sticky="w")
+        button(box, t("Link kopieren"), self._copy_link).grid(row=1, column=2, sticky="e")
+        label(box, t("Den Link in GeForce Now im Browser von Steam öffnen und kopierte Items dort einfügen. Der Preis erscheint hier. "
+                     "Die Itemtexte laufen dafür kurz über derdiek.de."), DIM, 9, wrap=305).grid(
+            row=2, column=0, columnspan=3, sticky="w", padx=(24, 0), pady=(4, 0))
+        self.link_state = label(box, "", DIM, 9, wrap=200)
+        self.link_state.grid(row=3, column=0, columnspan=2, sticky="w", padx=(24, 0), pady=(4, 0))
+        new = label(box, t("Neuer Code"), DIM, 9, cursor="hand2")
+        new.grid(row=3, column=2, sticky="e", pady=(4, 0))
+        new.bind("<Button-1>", lambda e: self._new_code())
+        self._link_changed(self.link_ok)
+
+    def _link_changed(self, ok):
+        self.link_ok = ok
+        if self.link_state:
+            self.link_state.config(text=t("Verbindung wird aufgebaut …") if ok is None else t("Wartet auf Items …") if ok
+                                   else t("derdiek.de ist nicht erreichbar, neuer Versuch folgt."), fg=WARN if ok is False else DIM)
+
+    def _start_link(self):
+        if self.link:
+            self.link.stop()
+        self.link = self.link_ok = None
+        if self.cfg["cloud"]:
+            me = self.link = link.Link(self.cfg["code"], lambda text: self.post(self._linked, me, text),
+                                       lambda ok: self.post(lambda: self.link is me and self._link_changed(ok)))
+            me.start()
+
+    def _cloud_changed(self):
+        self.cfg["cloud"] = self.cloud.get()
+        self.cfg["code"] = self.cfg["code"] or link.new_code()
+        self.save()
+        self._start_link()
+        self._show_link()
+
+    def _new_code(self):
+        self.cfg["code"] = link.new_code()
+        self.save()
+        self._start_link()
+        self._show_link()
+
+    def _copy_link(self):
+        win.set_clipboard(link.address(self.cfg["code"], i18n.lang))
+        self.set_status(t("Link kopiert. In GeForce Now mit Strg+V einfügen."))
+
+    def _linked(self, sender, text):
+        """Eingefügtes Item: wie nach dem Tastendruck, nur dass das Spielfenster das vorderste fremde Fenster ist."""
+        if sender is not self.link:
+            return                                  # inzwischen ausgeschaltet oder neuer Code
+        hwnd = win.foreground()
+        own = not hwnd or win.is_own(hwnd)
+        self.check_text(text, None if own else (win.window_rect(hwnd), win.cursor(), hwnd))
 
     # ---------- Version und Updates ----------
     def _show_update(self):
@@ -501,6 +574,9 @@ class App:
     # ---------- Ablauf ----------
     def _hotkey(self, hwnd):
         """Läuft im Hotkey-Thread."""
+        if win.is_cloud(hwnd):                      # dort lässt sich nichts kopieren, nur das Bild lesen
+            self._start_scan(hwnd, None, None, None)
+            return
         rect, cur = win.window_rect(hwnd), win.cursor()
         # Kopiert das Spiel nicht gleich, schon parallel die Belohnungen im Bild lesen. Kommt doch ein Item, zählt das.
         decided, is_item, rewards = (threading.Event() for _ in range(3))
@@ -833,6 +909,8 @@ class App:
         self.overlay.show_history()
 
     def quit(self):
+        if self.link:
+            self.link.stop()
         r = self.root
         if r.state() == "normal":
             self.cfg["positions"]["main"] = [r.winfo_x(), r.winfo_y()]

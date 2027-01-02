@@ -69,3 +69,5 @@ tbody tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:8
 td{border:0;padding:2px 0;width:auto!important}td:first-child{grid-column:1/-1}
 td[data-l]::before{content:attr(data-l);display:block;font-size:14px;color:var(--soft)}input[type=number]{width:100%}
 .go a,.go button{width:100%;justify-content:center;text-align:center}}
+.set input{font:600 14px/1.3 Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;width:112px;min-height:34px;padding:4px 8px;background:#14234d;color:#fff;border:1px solid #8fa3dc;border-radius:10px}.set input::placeholder{color:#8fa3dc;opacity:1}
+#linkState{font-size:14px;align-self:center;color:#ffc2ad}#linkState.good{color:#86e5dd}#linkSent{font-weight:600;margin:0 0 14px}#linkSent.good{color:var(--teal)}#linkSent.bad{color:light-dark(#a3391b,#ff9d80)}

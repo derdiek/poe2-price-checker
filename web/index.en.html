@@ -25,12 +25,13 @@
 <h1>LootScale: PoE2 Price Checker Online</h1>
 <p>Type a name, or copy an item in the game with Ctrl+C and paste it here, then open the search on the official trade site.</p>
 </div></header>
-<nav class="band"><div class="in"><a href="../">Windows program that shows prices</a><a href="../../../price-checker/web/" lang="de" hreflang="de">Deutsch</a><div class="set"><label>League<select id="league"></select></label><label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label></div></div></nav>
+<nav class="band"><div class="in"><a href="../">Windows program that shows prices</a><a href="../../../price-checker/web/" lang="de" hreflang="de">Deutsch</a><div class="set"><label>League<select id="league"></select></label><label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label><label title="Code from the Windows program, for example for GeForce Now">Code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="ABCD-2345"></label><span id="linkState" role="status" hidden></span></div></div></nav>
 
 <main class="band"><div class="in">
 <div class="card">
 <div id="paste" class="byname"><label for="text">Name or copied item</label>
 <textarea id="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" spellcheck="false" autocomplete="off" placeholder="Type a name, for example Heart of the Well, or paste an item with Ctrl+V" autofocus></textarea><ul id="hits" role="listbox" aria-label="Item name" hidden></ul></div>
+<p id="linkSent" role="status" hidden></p>
 <div class="opts">
 <div id="choose" hidden><label>or item type<select id="kind"></select></label><label id="variantBox" hidden>Variant<select id="variant"></select></label></div>
 <label id="discountBox">Lower the values by<select id="discount"><option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select></label>
@@ -85,13 +86,14 @@
 <h3>Do I have to install anything or log in?</h3>
 <p>Not here. The trade site may ask for a login for very large searches. Untick a few modifiers in that case.</p>
 <h3>Does it work with GeForce Now?</h3>
-<p>That is what this page is meant for, because extra programs don't run there. You need to be able to paste the copied text into a browser, for example the one in Steam.</p>
+<p>That is what this page is meant for, because extra programs don't run there. You need to be able to paste the copied text into a browser, for example the one in Steam. If the Windows program runs on your own PC, it can show you the price right away:</p>
+<ol><li>Turn on “GeForce Now” in LootScale. Your code is shown there.</li><li>Open this page in the browser of your cloud session and enter the code at the very top.</li><li>Paste items here. You see the price in the program on your PC.</li></ol>
 <h3>Which items does LootScale recognize?</h3>
 <p>Gear such as weapons, armour, rings, amulets and jewels, in English and German.</p>
 <h3>What more can the Windows program do?</h3>
 <p>It shows prices right in the game, also in the Currency Exchange and for Remnant rewards. Get <a href="../">LootScale for Windows</a>.</p>
 <h2>What happens to the item?</h2>
-<p>The text stays in your browser and is not sent to derdiek.de. Only when you open the search link does pathofexile.com receive the values searched for. Your browser remembers the league, the percentage and the listing type for your next visit.</p>
+<p>The text stays in your browser and is not sent to derdiek.de, unless you connected your program with a code above. In that case it goes to your program through derdiek.de and is deleted when it is picked up. Only when you open the search link does pathofexile.com receive the values searched for. Your browser remembers the league, the percentage and the listing type for your next visit.</p>
 </div>
 </div></section>
 
@@ -125,5 +127,6 @@ SOFTWARE.</pre></details>
 </div></footer>
 <script src="../../../price-checker/web/item.js"></script>
 <script src="../../../price-checker/web/page.js" data-dir="../../../price-checker/web/"></script>
+<script src="../../../price-checker/web/link.js" data-dir="../../../price-checker/web/"></script>
 </body>
 </html>

@@ -94,7 +94,24 @@ def foreground():
 def is_game(hwnd):
     buf = ctypes.create_unicode_buffer(64)
     u32.GetWindowTextW(hwnd, buf, 64)
-    return buf.value == GAME_TITLE
+    return buf.value == GAME_TITLE or cloud_title(buf.value)
+
+
+def cloud_title(title):
+    """Fenster von GeForce Now: Das Spiel läuft woanders, hier gibt es nur das Bild."""
+    return GAME_TITLE in title and "geforce now" in title.lower()
+
+
+def is_cloud(hwnd):
+    buf = ctypes.create_unicode_buffer(64)
+    u32.GetWindowTextW(hwnd, buf, 64)
+    return cloud_title(buf.value)
+
+
+def is_own(hwnd):
+    pid = w.DWORD()
+    u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value == k32.GetCurrentProcessId()
 
 
 def window_rect(hwnd):

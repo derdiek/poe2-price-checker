@@ -25,12 +25,13 @@
 <h1>LootScale: PoE2 Price Checker online</h1>
 <p>Namen tippen oder Item im Spiel mit Strg+C kopieren und hier einfügen, dann die Suche auf der offiziellen Trade-Seite öffnen.</p>
 </div></header>
-<nav class="band"><div class="in"><a href="../">Windows-Programm mit Preisanzeige</a><a href="../../en/price-checker/web/" lang="en" hreflang="en">English</a><div class="set"><label>Liga<select id="league"></select></label><label>Angebote<select id="status"><option value="securable">Sofortkauf</option><option value="available">Sofortkauf und Handel</option><option value="any">Alle, auch offline</option></select></label></div></div></nav>
+<nav class="band"><div class="in"><a href="../">Windows-Programm mit Preisanzeige</a><a href="../../en/price-checker/web/" lang="en" hreflang="en">English</a><div class="set"><label>Liga<select id="league"></select></label><label>Angebote<select id="status"><option value="securable">Sofortkauf</option><option value="available">Sofortkauf und Handel</option><option value="any">Alle, auch offline</option></select></label><label title="Code aus dem Windows-Programm, zum Beispiel für GeForce Now">Code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="ABCD-2345"></label><span id="linkState" role="status" hidden></span></div></div></nav>
 
 <main class="band"><div class="in">
 <div class="card">
 <div id="paste" class="byname"><label for="text">Name oder kopiertes Item</label>
 <textarea id="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" spellcheck="false" autocomplete="off" placeholder="Namen tippen, zum Beispiel Heart of the Well, oder Item mit Strg+V einfügen" autofocus></textarea><ul id="hits" role="listbox" aria-label="Name des Items" hidden></ul></div>
+<p id="linkSent" role="status" hidden></p>
 <div class="opts">
 <div id="choose" hidden><label>oder Itemart<select id="kind"></select></label><label id="variantBox" hidden>Unterart<select id="variant"></select></label></div>
 <label id="discountBox">Abschlag auf die Werte<select id="discount"><option value="0">0 %</option><option value="5">5 %</option><option value="10" selected>10 %</option><option value="15">15 %</option><option value="20">20 %</option><option value="25">25 %</option><option value="30">30 %</option><option value="40">40 %</option><option value="50">50 %</option></select></label>
@@ -85,13 +86,14 @@
 <h3>Muss ich etwas installieren oder mich anmelden?</h3>
 <p>Hier nicht. Die Trade-Seite kann bei sehr umfangreichen Suchen eine Anmeldung verlangen. Hak dann ein paar Modifier ab.</p>
 <h3>Geht das auch mit GeForce Now?</h3>
-<p>Dafür ist die Seite gedacht, weil Zusatzprogramme dort nicht laufen. Voraussetzung ist, dass du den kopierten Text in einen Browser einfügen kannst, zum Beispiel in den von Steam.</p>
+<p>Dafür ist die Seite gedacht, weil Zusatzprogramme dort nicht laufen. Voraussetzung ist, dass du den kopierten Text in einen Browser einfügen kannst, zum Beispiel in den von Steam. Läuft auf deinem eigenen PC das Windows-Programm, kann es dir den Preis gleich anzeigen:</p>
+<ol><li>Schalte in LootScale „GeForce Now“ ein. Dort steht dein Code.</li><li>Öffne diese Seite im Browser deiner Cloud-Sitzung und trag den Code ganz oben ein.</li><li>Füg hier Items ein. Den Preis siehst du im Programm auf deinem PC.</li></ol>
 <h3>Welche Items erkennt LootScale?</h3>
 <p>Ausrüstung wie Waffen, Rüstungen, Ringe, Amulette und Juwelen, auf Deutsch und Englisch.</p>
 <h3>Was kann das Windows-Programm mehr?</h3>
 <p>Es zeigt die Preise direkt im Spiel, auch im Currency Exchange und bei Belohnungen am Remnant. Hier geht es zum <a href="../">LootScale für Windows</a>.</p>
 <h2>Was passiert mit dem Item?</h2>
-<p>Der Text bleibt in deinem Browser und wird nicht an derdiek.de geschickt. Erst wenn du den Suchlink öffnest, bekommt pathofexile.com die gesuchten Werte. Liga, Abschlag und Angebotsart merkt sich dein Browser für den nächsten Besuch.</p>
+<p>Der Text bleibt in deinem Browser und wird nicht an derdiek.de geschickt, außer du hast oben dein Programm per Code verbunden. Dann geht er über derdiek.de an dein Programm und wird beim Abholen gelöscht. Erst wenn du den Suchlink öffnest, bekommt pathofexile.com die gesuchten Werte. Liga, Abschlag und Angebotsart merkt sich dein Browser für den nächsten Besuch.</p>
 </div>
 </div></section>
 
@@ -125,5 +127,6 @@ SOFTWARE.</pre></details>
 </div></footer>
 <script src="item.js"></script>
 <script src="page.js" data-dir=""></script>
+<script src="link.js" data-dir=""></script>
 </body>
 </html>
