@@ -36,7 +36,25 @@ class Part:
     lower: bool                     # niedriger ist besser
     span: tuple | None              # kleinster und größter möglicher Wert, None ohne Zahl
     limit: float | None = None      # gesuchter Grenzwert, None = egal
+    other: float | None = None      # Grenze auf der Gegenseite, None = egal
     must: bool = False
+    off: bool = False               # im Ergebnis abgewählt
+
+    @property
+    def range(self):
+        """[von, bis]"""
+        return [self.other, self.limit] if self.lower else [self.limit, self.other]
+
+    def set_range(self, k, v):
+        """k: 0 = von, 1 = bis"""
+        if (k == 1) == self.lower:
+            self.limit = v
+        else:
+            self.other = v
+
+    @property
+    def free(self):
+        return self.limit is None and self.other is None
 
     @property
     def label(self):
@@ -48,11 +66,13 @@ class Pick:
     row: list
     parts: list = field(default_factory=list)
     tier: int | None = None
+    sure: bool = False              # hat jedes Exemplar dieses Uniques: ohne Grenze unnötig in der Suche
 
     def set_tier(self, n):
         self.tier = n
         for i, p in enumerate(self.parts):
             if p.span:
+                p.other = None
                 p.limit = None if n is None else self.row[3][n][i + 1][1 if p.lower else 0]
 
 
@@ -67,12 +87,14 @@ class Target:
     mods: list = field(default_factory=list)        # Nummern in Data.mods
     props: tuple = ()
     gem: bool = False
+    sure: list = field(default_factory=list)        # davon hat jedes Exemplar
 
 
 class Data:
     def __init__(self):
         d, n = _load("mods.json"), _load("names.json")
         self.classes, self.mods, self.uniques = d["classes"], d["mods"], d["uniques"]
+        self.vary = d["vary"]
         self.sorts = n["sorts"]
         self.names = [(x, (plain(x[0]), plain(x[1])), (x[3] or x[0]).startswith(("Runeforged ", "Runemastered "))) for x in n["names"]]
 
@@ -103,7 +125,11 @@ class Data:
         if len(n) > 5:
             return self.by_class(n[5], n[6], n)
         if color == "unique":
-            return Target(own(n[0], n[1]), color, n[3], n[0], "unique", self.uniques.get(n[0], []))
+            vary = self.vary.get(n[0], [])
+            sure = [i for i in self.uniques.get(n[0], []) if self.mods[i][0] == 3 and i not in vary]
+            still = [i for i in sure if self.mods[i][3][0][1][0] == self.mods[i][3][0][1][1]]       # bei jedem Exemplar gleich, also kein Suchwert
+            return Target(own(n[0], n[1]), color, n[3], n[0], "unique", [i for i in self.uniques.get(n[0], []) if i not in still],
+                          sure=[i for i in sure if i not in still])
         return Target(own(n[0], n[1]), color, n[0], gem=color == "gem" and sort != "Uncut Gem")
 
     def by_class(self, c, v=0, name=None):
@@ -154,6 +180,17 @@ def weaker(tiers, k, p, most=3):
     return out if len(out) <= most else [out[round(i * (len(out) - 1) / (most - 1))] for i in range(most)]
 
 
+def value(p):
+    """Gesuchte Grenzen als Text: 25, 20–30 oder ≤30"""
+    show = (lambda v: f"{v:g}") if p.span and p.span[0] < 0 < p.span[1] else lambda v: f"{abs(v):g}"
+    if p.other is None:
+        return show(p.limit)
+    if p.limit is None:
+        return ("≥" if p.lower else "≤") + show(p.other)
+    a, b = sorted((p.limit, p.other), key=float if p.span and p.span[0] < 0 < p.span[1] else abs)
+    return show(a) if a == b else f"{show(a)}–{show(b)}"
+
+
 def build(target, picks, props, clean=True, gem_level=0):
     """Item für die Preissuche. props: {"dps": Mindestwert}"""
     it = Item(rarity="Unique" if target.name else "Rare" if target.category else "Gem" if target.gem else "Currency", name=target.name, base=target.base,
@@ -164,17 +201,18 @@ def build(target, picks, props, clean=True, gem_level=0):
     seen = set()
     for pick in picks:
         for k, p in enumerate(pick.parts):
-            if p.ids[0] in seen:                    # gleiche Werte zählt die Trade-Seite zusammen
+            if p.ids[0] in seen or p.off or pick.sure and p.free:                    # gleiche Werte zählt die Trade-Seite zusammen
                 continue
             seen.add(p.ids[0])
-            one = p.limit is not None and p.text.count("#") == 1
-            fill = lambda s: s.replace("#", f"{abs(p.limit):g}") if one else s
-            it.mods.append(Mod(fill(p.text), "enchant" if pick.row[0] == 2 else "explicit", p.limit, list(p.ids), lower_better=p.lower,
+            one = not p.free and p.text.count("#") == 1
+            fill = lambda s: s.replace("#", value(p)) if one else s
+            it.mods.append(Mod(fill(p.text), "enchant" if pick.row[0] == 2 else "explicit", p.limit, list(p.ids), other=p.other, lower_better=p.lower,
                                shown=fill(p.shown) if i18n.lang == "de" else "", key=p.must, note=DES if pick.row[1] else "",
                                tier=None if pick.tier is None else pick.tier + 1))
+            it.mods[-1].part = pick, p
             if p.limit is not None and pick.row[0] != 3:
                 it.mods[-1].steps = weaker(pick.row[3], k, p)
     for m in it.mods:
         m.manual = m.value                          # eingegebene Grenze gilt genau, ohne Abschlag
-    it.raw = json.dumps([target.title, target.base, clean, gem_level, [[m.text, m.prop, m.value, m.key, m.ids] for m in it.mods]])
+    it.raw = json.dumps([target.title, target.base, clean, gem_level, [[m.text, m.prop, m.value, m.other, m.key, m.ids] for m in it.mods]])
     return it

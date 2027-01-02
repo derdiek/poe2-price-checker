@@ -47,12 +47,12 @@ f = a.finder; f.open(); a.root.update()
 f.search(); assert not got and f.note.cget("text")
 f.name.insert(0, "heart of the"); f._typed(type("E", (), {"keysym": "e"})); assert f.list.get(0).strip().startswith(("Herz des Abgrunds", "Heart of the Well")); f._take(); a.root.update()
 assert f.target.name == "Heart of the Well" and len(f.rows.winfo_children()) > 50
-f.search(); assert got[-1][0].name == "Heart of the Well" and got[-1][1] == {"exact": True} and a.overlay.visible
+f.search(); assert got[-1][0].name == "Heart of the Well" and got[-1][1] == {"exact": True} and a.finder.result.visible and not a.overlay.visible; f.result.hide()
 f.kind.current(n("Boots")); f._kind_changed(); f.search(); assert len(got) == 1                # ohne Haken passt jedes Item
 def tick(words, side=0):
     i = next(i for s, g in D.groups(f.target, words) for i in g if s == side and i not in f.picks)
     f.filter.delete(0, "end"); f.filter.insert(0, words); f._fill()
-    c = next(w for r in f.rows.winfo_children() for w in r.winfo_children() if w.winfo_class() == "Checkbutton" and w.cget("text").startswith(f.data.title(i).replace("\n", " / ")))
+    c = next(w for w in f.rows.winfo_children() if w.winfo_class() == "Checkbutton" and w.cget("text").startswith(f.data.title(i).replace("\n", " / ")))
     c.invoke(); a.root.update(); return i
 i = tick("movement speed"); assert i in f.picks; f.search(); assert len(got) == 2 and len(got[-1][0].mods) == 1
 count = 1
@@ -61,8 +61,21 @@ for side in (0, 1) * 12:
 it = f.item(); assert C.fits(it, it.mods) and count < 20 and "Trade" in f.note.cget("text") or "trade" in f.note.cget("text")     # Grenze greift
 f.search(web=True); q = json.loads(urllib.parse.unquote(urls[0].split("?q=")[1]))["query"]; assert q["filters"]["type_filters"]["filters"]["category"]["option"] == "armour.boots"
 f.kind.current(n("Rings")); f._kind_changed(); assert i not in f.picks and f.note.cget("text")        # ungültige fallen weg, mit Hinweis
-assert a.overlay._verdict({"relaxed": False}, {}) is None
+assert f.result._verdict({"relaxed": False}, {}) is None
 a.root.destroy()
+# Unique: alle festen Modifier mit Bereich sind angehakt, gesucht wird nur Eingegrenztes
+v = name("ventor's gamble"); assert len(v.sure) == 6 and not name("heart of the well").sure and all(D.mods[i][3][0][1][0] != D.mods[i][3][0][1][1] for i in v.sure)
+a = app.App(hotkeys=False); a.parser = Parser(trade.reference("stats"), trade.reference("items")); a.client = C("Standard"); got = []; a.search = lambda **k: got.append(a.item)
+f = a.finder; f.open(); f._show(v); a.root.update(); assert set(f.picks) == set(v.sure) and not f.item().mods
+f.search(); assert got and got[-1].name == "Ventor's Gamble"
+def put(k, text, words="to maximum life"):
+    i = next(i for s, g in D.groups(v, words) for i in g if s == 3); n = next(int(w.grid_info()["row"]) for w in f.rows.winfo_children() if w.winfo_class() == "Checkbutton" and w.grid_info()["column"] == 0 and w.cget("text") == D.title(i))
+    b = next(w for w in f.inputs[n] if w.winfo_class() == "Entry" and w.grid_info()["column"] == 2 + k); old = b.get(); b.delete(0, "end"); b.insert(0, text); b.event_generate("<KeyRelease>", keysym="1"); f._typed_value(f.picks[i].parts[0], k, b, True); return old
+assert put(0, "50") == "0" and put(1, "70") == "80"; it = f.item(); assert [(m.manual, m.other) for m in it.mods] == [(50, 70)] and "50–70" in (it.mods[0].shown or it.mods[0].text), it.mods
+q = C.build_query(None, it, it.mods, 1, 0, {}); assert q["stats"][0]["filters"][0]["value"] == {"min": 50, "max": 70}
+put(0, "0"); it = f.item(); assert it.mods[0].manual is None and it.mods[0].other == 70 and C.build_query(None, it, it.mods, 1, 0, {})["stats"][0]["filters"][0]["value"] == {"max": 70}
+put(1, "80"); assert not f.item().mods; put(0, "-5", "rarity"); assert f.item().mods[0].manual == -5 and "-5" in f.item().mods[0].text
+f._show(name("headhunter")); assert len(f.picks) == 3 and "nicht haben" not in f.note.cget("text"); f.kind.current(n("Boots")); f._kind_changed(); assert not f.picks; a.root.destroy()
 # Ablauf der Suche: alles Gewählte zuerst, die zehn billigsten, gelockert wird nur ganz ohne Treffer
 p, p2, p3 = (pick(boots, w, s, 2) for w, s in (("movement speed", 0), ("fire resistance", 1), ("cold resistance", 1)))
 def market(totals):
@@ -89,18 +102,25 @@ def wait(u):
     end = time.time() + 15
     while time.time() < end and not u(): a.root.update(); time.sleep(.02)
     assert u()
-a.item = it; a.overlay.show_item(it, None); a.search(exact=True); wait(lambda: a.history[0]["kind"] == "result")
+a.item = it; a.finder.result.show_item(it, None); a.search(exact=True); wait(lambda: a.history[0]["kind"] == "result")
 from pricecheck.item import Mod
 assert app.App.comparable(finder.build(boots, [], {"ar": 1, "es": 200}).mods)[0].prop == "es"
-texts = lambda: [str(w.cget("text")) for w in a.overlay.parts.winfo_children() if w.winfo_class() in ("Label", "Button")]
-assert len(asked) == 1 and len(a.overlay.parts.winfo_children()) == 2
+texts = lambda: [str(w.cget("text")) for w in a.finder.result.parts.winfo_children() if w.winfo_class() in ("Label", "Button")]
+assert len(asked) == 1 and len(a.finder.result.parts.winfo_children()) == 2
 a.compare_mods(a.history[0]); wait(lambda: not a.history[0]["data"]["without"]["left"] and len(texts()) > 9)
 assert len(asked) == 4 and "−90%" in texts() and texts()[2].endswith("10 ex") and i18n.t("gleich") in texts(), texts()
 steps = it.mods[0].steps; assert 1 <= len(steps) <= 3 and all(v < it.mods[0].manual for _, v in steps) and not pick(boots, "movement speed").parts[0].limit
 n = len(asked); a.compare_tiers(a.history[0], it.mods[0]); wait(lambda: not a.history[0]["data"]["tiers"]["left"]); assert len(asked) == n + len(steps) and it.mods[0].manual > steps[0][1]
 sent = [f["value"]["min"] for q in asked[n:] for s in q["stats"] for f in s["filters"] if f["id"] == move]; assert sent == [v for _, v in steps], sent
-a.overlay._lower(it.mods[0], steps[0][1]); wait(lambda: a.history[0]["kind"] == "result" and a.history[0]["data"].get("before")); assert it.mods[0].manual == steps[0][1] and a.history[0]["data"]["before"][0] == "100 ex"
-a.overlay._leave_out(it.mods[0]); wait(lambda: a.history[0]["kind"] == "result" and a.history[0]["data"].get("before"))
-assert not it.mods[0].enabled and a.history[0]["data"]["before"][0] == "100 ex" and "100 ex" in a.overlay.info.cget("text")
+a.finder.result._lower(it.mods[0], steps[0][1]); wait(lambda: a.history[0]["kind"] == "result" and a.history[0]["data"].get("before")); assert it.mods[0].manual == steps[0][1] and a.history[0]["data"]["before"][0] == "100 ex"
+a.finder.result._leave_out(it.mods[0]); wait(lambda: a.history[0]["kind"] == "result" and a.history[0]["data"].get("before"))
+assert not it.mods[0].enabled and a.history[0]["data"]["before"][0] == "100 ex" and "100 ex" in a.finder.result.info.cget("text")
 c.limiter.left = lambda: (0, 9); n = len(asked); a.compare_mods(a.history[0]); wait(lambda: a.history[0]["data"]["without"]["note"]); assert len(asked) == n       # Limit: keine Anfrage
+# Aufklappen: das Hauptfenster bleibt an seinem Platz, Ergebnis und Auswahl bleiben gleich, Strg+E nutzt weiter das Preisfenster
+f = a.finder; assert f.visible and f.result.visible and not a.overlay.visible; f.result._search(); f.result.hide(); assert not f.result.visible and f.visible
+f.hide(); a.root.update(); a.root.geometry("+1000+80"); a.root.update(); x, w = a.main.winfo_rootx(), a.root.winfo_width(); f.toggle(); a.root.update(); assert abs(a.main.winfo_rootx() - x) < 3 and a.root.winfo_width() > w + 600, (x, a.main.winfo_rootx())
+f.toggle(); a.root.update(); assert abs(a.main.winfo_rootx() - x) < 3 and a.root.winfo_width() == w
+real = a.parser.parse("Item Class: Boots\nRarity: Rare\nTest\nRough Greaves\n--------\n+50 to maximum Life"); a.item = real; assert a.view is a.overlay; a.item = it; assert a.view is f.result
+f._show(boots); q = pick(boots, "movement speed", 0, 2); k = D.mods.index(q.row); f.picks = {k: q}; f._fill(); f.search(); f.result.rows[0][2].delete(0, "end"); f.result.rows[0][2].insert(0, "10"); f.result._search(); assert f.picks[k].parts[0].limit == 10
+f.result.rows[0][1].set(False); f.result._search(); assert not f.picks
 a.root.destroy(); print("Item-Suche-Prüfung bestanden")

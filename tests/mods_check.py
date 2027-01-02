@@ -24,4 +24,10 @@ for x in json.loads((R / "tests/corpus.json").read_text("utf8")):
     for m in it.get("explicitMods", []):
         n += 1
         if m["hash"].split(".", 1)[1].split(".", 1)[1].split("|")[0] not in ids: bad.append((it["name"], m["description"][:90]))
+for x in json.loads((R / "tests/corpus.json").read_text("utf8")):      # was als fest gilt, muss jedes echte Exemplar haben
+    it = x["item"]
+    if it.get("rarity") != "Unique" or it.get("name") not in D["uniques"]: continue
+    have = {m["hash"].split(".", 1)[1].split(".", 1)[1].split("|")[0] for g in ("explicitMods", "implicitMods", "desecratedMods", "mutatedMods") for m in it.get(g, [])}
+    for k in D["uniques"][it["name"]]:
+        if M[k][0] == 3 and k not in D["vary"].get(it["name"], []) and (M[k][3][0][1][0] or 0) > 0 and not {d.split(".", 1)[1].split("|")[0] for d in M[k][2][0][2]} & have: bad.append((it["name"], "fehlt", M[k][2][0][0]))
 print(n, "Modifier echter Uniques, nicht in der Auswahl:", len(bad)); [print("  ", *b) for b in bad]

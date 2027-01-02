@@ -119,24 +119,32 @@ def add(row):
     key = json.dumps(row)
     if key not in index: index[key] = len(table); table.append(row)
     return index[key]
-def unique_mods(lines, cat):
-    found, i = {}, 0
+def unique_mods(lines, cat, sure=()):
+    """sure: Zeilen, die jedes Exemplar hat. Alle übrigen kommen in vary."""
+    found, i, fixed = {}, 0, set()
     while i < len(lines):
         for n in (1, 2, 3, 4):
             s = stat("\n".join(lines[i:i + n]), cat, "explicit") if i + n <= len(lines) else None
             if s: break
         if not s: lost_unique[lines[i]] += 1; i += 1; continue
+        fixed |= {tuple(s[2])} if lines[i] in sure else set()
         i += n; e = found.setdefault(tuple(s[2]), [s[0], s[1], s[2], s[5], []])
         if s[3] is not None: e[4] += s[3:5]
-    return [add([3, 0, [e[:4]], [[0, [min(e[4]), max(e[4])] if e[4] else [None, None]]]]) for e in found.values()]
+    for e in found.values():                          # von minus bis plus: das Vorzeichen sagt, was gemeint ist
+        if e[4] and min(e[4]) < 0 < max(e[4]): e[0], e[3] = e[0].replace("% reduced ", "% increased "), False
+    rows = {k: add([3, 0, [e[:4]], [[0, [min(e[4]), max(e[4])] if e[4] else [None, None]]]]) for k, e in found.items()}
+    always.update(rows[k] for k in fixed)
+    return list(rows.values())
 HEAD = re.compile(r"(League|Requires|Version|Variant|Source|Limited to|Radius|LevelReq|Sockets|Selected [\w ]+|Has Alt [\w ]+|Base Type Id|Crafted|Allow [\w ]+|Grants Skill|Evasion|Armour|Energy Shield|Quality|Item Level)\b:?")
-lost_unique, uniques = collections.Counter(), {}
+lost_unique, uniques, vary, always = collections.Counter(), {}, {}, set()       # vary: Modifier, die nicht jedes Exemplar hat
 corrupt_of = {c[0]: sorted({i for v in c[4] for i in v[4] if table[i][0] == 2}) for c in classes}
 base_of = collections.defaultdict(list)
 for g in seed("items")["result"]:
     for e in g["entries"]:
         if e.get("name"): base_of[e["name"]].append(e["type"])
 def put(name, rows):
+    vary[name] = [i for i in dict.fromkeys(rows) if i not in always]; always.clear()
+    if not vary[name]: del vary[name]
     cls = DE["classes"].get(base_of[name][0]); uniques[name] = list(dict.fromkeys(rows)) + corrupt_of.get(cls, [])
 for f in sorted(Path(sys.argv[2]).glob("*.lua")):
     for block in re.findall(r"\[\[(.*?)\]\]", f.read_text("utf8"), re.S):
@@ -145,13 +153,16 @@ for f in sorted(Path(sys.argv[2]).glob("*.lua")):
         if not cls: continue
         versions = [x[9:] for x in L if x.startswith("Version: ")]; now = str(versions.index("Current") + 1) if "Current" in versions else None
         at = next((i for i, x in enumerate(L) if x.startswith("Implicits: ")), None)
-        body = L[at + 1 + int(L[at].split()[1]):] if at is not None else [x for x in L[2:] if not HEAD.match(x)]; rest = []
+        body = L[at + 1 + int(L[at].split()[1]):] if at is not None else [x for x in L[2:] if not HEAD.match(x)]; rest, sure = [], set()
+        kinds = [x[9:] for x in L if x.startswith("Variant: ")]; current = str(kinds.index("Current") + 1) if "Current" in kinds else None
         for x in body:
             v = re.search(r"\{version:([\d,]+)\}", x)
             if v and now and now not in v[1].split(","): continue
+            v = re.search(r"\{variant:([\d,]+)\}", x); own = not v or current in v[1].split(",")       # alte Fassung oder wechselnder Modifier
             x = re.sub(r"\{[^}]*\}", "", x)
+            if own: sure.add(x)
             if x not in rest: rest.append(x)
-        put(name, unique_mods(rest, CATEGORY[cls]))
+        put(name, unique_mods(rest, CATEGORY[cls], sure))
 random = lambda test: [v["text"] for k, v in MODS.items() if v.get("text") and test(k, v)]
 clean = lambda ts: [x for t in ts for x in [re.sub(r"\[(?:[^\]|]*\|)?([^\]]*)\]", r"\1", t)]]
 def loose(texts, cat):                                # jeder Text für sich, sonst Zeile für Zeile
@@ -161,7 +172,14 @@ for name, start in (("Grip of Kulemak", ("PassageUnique", "TokenOfPassage")), ("
 heart = {(s, "explicit", k) for k, v in MODS.items() for s, tag in enumerate(("heart_unique_jewel_prefix", "heart_unique_jewel_suffix")) if any(w["tag"] == tag and w["weight"] for w in v["spawn_weights"])}
 put("Heart of the Well", pool(set(), heart, "jewel"))
 print(len(uniques), "Uniques, ohne Liste:", sorted(set(base_of) - set(uniques)), "| Zeilen ohne Suchwert:", len(lost_unique), list(lost_unique)[:40])
-out = {"classes": classes, "mods": table, "uniques": uniques}
+german = {}                                         # fehlender deutscher Text: derselbe Suchwert steht meist bei einer anderen Itemart
+bare = lambda s: s.lstrip("+").lower()
+for row in table:
+    for s in row[2]:
+        if s[1]: german.setdefault((s[2][0].split(".", 1)[1], bare(s[0])), s[1])
+for row in table:
+    for s in row[2]: s[1] = s[1] or german.get((s[2][0].split(".", 1)[1], bare(s[0])), "")
+out = {"classes": classes, "mods": table, "uniques": uniques, "vary": vary}
 (R / "tools/mods.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), "utf8")
 print(len(classes), "Itemarten,", len(table), "Modifier,", (R / "tools/mods.json").stat().st_size // 1024, "KB; ohne Suchwert:", len(lost))
 [print("  ", n, t[:150]) for t, n in lost.most_common(40)]

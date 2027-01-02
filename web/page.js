@@ -4,6 +4,7 @@
 const A = window.PoE2Item, $ = id => document.getElementById(id), EN = document.documentElement.lang === 'en';
 const DIR = document.currentScript.dataset.dir;
 const T = EN ? {
+  sure: 'All modifiers with a variable value are ticked. Narrow down Min and Max where it matters to you. The rest is ignored.', still: 'The values of this unique are the same on every copy.',
   min: 'Min', max: 'Max', must: 'Required', tier: 'Tier', range: 'possible', of: 'of {n} ticked modifiers must match', all: 'all', some: 'at least {a}',
   loose: 'Looser: at least {a} of {n}', near: 'Similar {w}: {a} to {b}', nearUp: 'Similar {w}: up to {b}', nearMods: ', at least {a} of {n}', only: 'The one ticked modifier must match.', none: 'No modifier ticked: the search only uses the item type.', prop: 'always counts',
   noitem: 'This is not a Path of Exile 2 item. Hover the item in the game, press Ctrl+C and paste the text here. The game must be set to English or German.',
@@ -18,6 +19,7 @@ const T = EN ? {
   over: 'An item has at most {p} prefixes and {s} suffixes. With this many required modifiers there will be no results.', gone: 'Not possible on this item, so removed: ',
   corrupted: 'corrupted', ilvl: 'item level', fail: 'Copying did not work. Right-click the blue button and copy the link there.'
 } : {
+  sure: 'Alle Modifier mit veränderlichem Wert sind angehakt. Grenze mit Min und Max ein, was dir wichtig ist. Der Rest bleibt egal.', still: 'Die Werte dieses Uniques sind bei jedem Exemplar gleich.',
   min: 'Min', max: 'Max', must: 'Pflicht', tier: 'Tier', range: 'möglich', of: 'von {n} angehakten Modifiern müssen passen', all: 'alle', some: 'mindestens {a}',
   loose: 'Lockerer: mindestens {a} von {n}', near: 'Ähnliche Werte: {w} {a} bis {b}', nearUp: 'Ähnliche Werte: {w} bis {b}', nearMods: ', mindestens {a} von {n}', only: 'Der eine angehakte Modifier muss passen.', none: 'Kein Modifier angehakt: gesucht wird nur nach der Art des Items.', prop: 'zählt immer',
   noitem: 'Das ist kein Item aus Path of Exile 2. Zeig im Spiel auf das Item, drück Strg+C und füg den Text hier ein. Das Spiel muss auf Deutsch oder Englisch laufen.',
@@ -174,7 +176,9 @@ function table() {
   }));
   update();
 }
-const free = () => rows.filter(r => r.on && r.m.kind !== 'prop' && !r.must);
+/* Was jedes Exemplar eines Uniques hat, kommt erst mit einer Grenze in die Suche. */
+const idle = r => r.pick && r.pick.sure && r.min === null && r.max === null;
+const free = () => rows.filter(r => r.on && !idle(r) && r.m.kind !== 'prop' && !r.must);
 /* So viele Modifier kann ein Item höchstens zu viel haben: mehr als drei Präfixe oder Suffixe gibt es nicht. */
 function excess() {
   if (!item || !item.built) return 0;
@@ -185,7 +189,7 @@ function excess() {
 const full = () => { const n = free().length; return n ? Math.max(1, n - excess()) : 0; };
 
 function update() {
-  const n = free().length, on = rows.filter(r => r.on), top = full(), over = excess();
+  const n = free().length, on = rows.filter(r => r.on && !idle(r)), top = full(), over = excess();
   need = Math.min(need, top);
   $('limit').hidden = !over;
   if (over) $('limit').textContent = fill(n > over ? T.limit : T.over, {p: item.limit, s: item.limit, a: top, n});
@@ -196,7 +200,7 @@ function update() {
     $('of').textContent = fill(T.of, {n});
   }
   $('one').hidden = item.simple && !rows.length || n > 1 || on.length > 1 || !rows.length;
-  $('one').textContent = on.length ? T.only : T.none;
+  $('one').textContent = on.length ? T.only : rows.some(idle) ? T.sure : T.none;
   const build = (k, list = on) => A.trim(A.buildQuery(item, list, k, {status: $('status').value, baseOnly: $('base').checked && !$('baseBox').hidden})), q = build(need);
   $('go').href = A.link($('league').value, q);
   $('url').value = $('go').href.replace(/%(22|7B|7D|3A|2C|5B|5D)/g, decodeURIComponent);      // lesbarer, bleibt aber ein gültiger Link
@@ -246,8 +250,11 @@ function tierBox(r, name) {
 /* Eingaben zu einem Wert, direkt unter dem angehakten Modifier */
 function inputs(r, name) {
   const num = k => {
-    const box = el('input', {type: 'number', step: 'any', placeholder: T[k], value: r[k] === null ? '' : r[k], oninput: e => {
-      r[k] = e.target.value === '' || !Number.isFinite(e.target.valueAsNumber) ? null : e.target.valueAsNumber;
+    const sure = r.pick && r.pick.sure, edge = sure && r.m.span[k === 'min' ? 0 : 1];
+    const box = el('input', {type: 'number', step: 'any', placeholder: T[k], value: r[k] !== null ? r[k] : sure ? edge : '', oninput: e => {
+      const all = need >= full(), v = e.target.valueAsNumber;
+      r[k] = e.target.value === '' || !Number.isFinite(v) || sure && (k === 'min' ? v <= edge : v >= edge) ? null : v;      // ganzer Bereich: schränkt nichts ein
+      if (sure) need = all ? full() : Math.min(Math.max(need, 1), full());
       if (r.m.kind === 'prop' && !r.on) { r.on = r.tick.checked = true; }
       update();
     }});
@@ -260,8 +267,9 @@ function fields(p) {
   if (!p.box) return;
   p.box.replaceChildren(...p.rows.map(r => {
     const name = !EN && r.m.shown || r.m.text, line = el('div', {className: 'line'});
-    if (p.mod[0] === 3) { if (r.m.range) line.append(el('small', {textContent: `${T.range} ${r.m.range}`})); }
-    else if (p.rows.length > 1) line.append(el('small', {textContent: r.tiers || !r.m.range ? name : `${name} · ${r.m.range}`}));
+    if (p.mod[0] !== 3) {
+      if (p.rows.length > 1) line.append(el('small', {textContent: r.tiers || !r.m.range ? name : `${name} · ${r.m.range}`}));
+    }
     if (!rows.includes(r)) { line.append(el('small', {textContent: T.twice})); return line; }
     if (r.tiers) line.append(tierBox(r, name));
     const c = el('input', {type: 'checkbox', checked: r.must, onchange: e => {
@@ -270,7 +278,9 @@ function fields(p) {
       need = all ? full() : Math.min(Math.max(need, 1), full());
       update();
     }});
-    line.append(...inputs(r, name), el('label', {className: 'req'}, c, T.must));
+    line.append(...inputs(r, name));
+    if (p.mod[0] === 3 && r.m.range) line.append(el('small', {className: 'reach', textContent: `${T.range} ${r.m.range}`}));
+    if (!p.sure) line.append(el('label', {className: 'req'}, c, T.must));
     c.setAttribute('aria-label', `${T.must}: ${name}`);
     return line;
   }));
@@ -280,7 +290,7 @@ function choose(i) {
   p.rows = mod[2].map(([text, de, ids, lower], k) => {
     const values = mod[3].map(t => t[k + 1]), flat = values.flat(), none = flat[0] === null;
     const m = {text, shown: de, kind: 'explicit', value: none ? null : flat[0], ids, lower, key: false, prop: '', tier: null, minor: false,
-      note: mod[1] ? T.des : '', range: none ? '' : reach(Math.min(...flat), Math.max(...flat))};
+      note: mod[1] ? T.des : '', span: none ? null : [Math.min(...flat), Math.max(...flat)], range: none ? '' : reach(Math.min(...flat), Math.max(...flat))};
     return {m, on: true, min: null, max: null, must: false, pick: p};
   });
   const first = p.rows.find(r => r.m.value !== null);
@@ -305,6 +315,7 @@ function collect() {
   update();
 }
 /* ---------- Namenssuche: Vorschläge mit Farbe der Seltenheit und Art des Items ---------- */
+let sures = new Set();                                // feste Modifier des gewählten Uniques
 let names = null, named = null, hits = [], at = -1;
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'");
 /* Modifier eines Uniques, einer Gemme oder Währung gelten nur dort */
@@ -356,11 +367,16 @@ function takeName(n) {
 /* Uniques, Gemmen, Währung: gesucht wird nur nach dem Namen */
 function showNamed() {
   const [color, sort] = names.sorts[named[2]], gem = color === 'gem' && sort !== 'Uncut Gem', unique = color === 'unique';
-  const own = unique && lists.uniques[named[0]];
+  const every = unique && lists.uniques[named[0]], vary = every && lists.vary[named[0]] || [];
+  const sure = (every || []).filter(i => lists.mods[i][0] === 3 && !vary.includes(i)), still = sure.filter(i => { const v = lists.mods[i][3][0][1]; return v[0] === v[1]; });
+  const own = every && every.filter(i => !still.includes(i));          // bei jedem Exemplar gleiche Modifier sind kein Suchwert
+  picks.clear();
+  for (const i of sure) if (!still.includes(i)) { const p = choose(i); p.sure = true; picks.set(sign(p.mod), p); }
   kind = own ? ['', '', '', [], own] : null; rows = []; need = 0;
   item = {built: true, simple: true, rarity: unique ? 'Unique' : 'Normal', category: '', base: unique ? named[3] : named[0], name: unique ? named[0] : '', limit: own ? 99 : 3,
     mods: [], props: [], unknown: [], corrupted: !(gem || unique)};
-  message(...(unique && !own ? [T.noMods] : []));
+  message(...(unique && !own ? [T.noMods] : own && !own.some(i => lists.mods[i][0] !== 2) ? [T.still] : []));
+  sures = new Set(picks.keys());
   $('name').textContent = $('info').textContent = ''; $('baseBox').hidden = $('variantBox').hidden = true;
   const box = $('props'), tick = el('input', {type: 'checkbox', checked: true, onchange: e => { item.dirty = !e.target.checked; if (kind) collect(); else { item.corrupted = item.dirty; update(); } }});
   item.clean = tick;
@@ -440,7 +456,7 @@ function listMods() {
       if (m[1]) text.append(el('small', {textContent: T.des}));
       const show = () => { const p = picks.get(key); if (p) p.box = box; box.hidden = !p; cell.classList.toggle('on', !!p); };
       cell.append(el('label', {}, el('input', {type: 'checkbox', checked: picks.has(key), onchange: e => {
-        if (e.target.checked) picks.set(key, choose(lists.mods.indexOf(m))); else picks.delete(key);
+        if (e.target.checked) { const p = choose(lists.mods.indexOf(m)); p.sure = m[0] === 3 && sures.has(key); picks.set(key, p); } else picks.delete(key);
         show();
         collect();
       }}), text), box);

@@ -1,4 +1,9 @@
 [
+ {"version": "0.9.55",
+  "de": ["Die Item-Suche klappt jetzt links am Hauptfenster auf und zeigt dort auch die Ergebnisse",
+         "Übersichtliche Tabelle mit Von und Bis. Bei Uniques sind die Modifier mit Wertebereich schon angehakt"],
+  "en": ["The item search now unfolds on the left of the main window and shows the results there too",
+         "Clear table with Min and Max. For uniques, modifiers with a value range are already ticked"]},
  {"version": "0.9.54",
   "de": ["Item-Suche im Tool: Item wählen, nur gültige Modifier anhaken, die billigsten Angebote sehen",
          "Preisvergleich: welcher Modifier macht das Item teuer, und was kosten niedrigere Stufen?"],

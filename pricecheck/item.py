@@ -70,6 +70,8 @@ class Mod:
     shown: str = ""                 # Originaltext bei deutschem Spiel
     fixed: bool = False             # ohne Wertebereich, also bei jedem Exemplar gleich
     dropped: bool = False           # Haken vom Tool entfernt, weil die Suche ohne diesen Wert lief
+    other: float | None = None      # zweite Grenze aus der Item-Suche, gegenüber von manual
+    part: tuple | None = None       # Item-Suche: woher in der Auswahl der Wert stammt
     key: bool = False               # Pflichtwert, darf in keiner Suchstufe fehlen
     roll: float | None = None       # Lage im Wertebereich: 0 = schlechtester, 1 = bester Wurf
 

@@ -435,6 +435,8 @@ class Client:
         for m in mods:
             b = m.manual if getattr(m, "manual", None) is not None else m.bound(discount)
             rng = {} if b is None else ({"max": b} if m.lower_better else {"min": b})
+            if m.other is not None:
+                rng = {**rng, "min" if m.lower_better else "max": m.other}
             if m.kind == "prop":
                 equip[m.prop] = {**rng, "max": top[1]} if top and m.prop == top[0] else rng
             else:
