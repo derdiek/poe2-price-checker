@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.60 (Testversion)
+LootScale – PoE2 Price Checker 0.9.61 (Testversion)
 
 Bis 0.9.46 hieß das Tool nur "PoE2 Price Checker". Die exe heißt weiter PoE2PriceChecker.exe, damit Verknüpfungen und Updates klappen.
 
@@ -63,7 +63,7 @@ Der linke Teil des Hauptfensters sucht auch Items, die du nicht hast:
    Bei Uniques sind die Modifier, die jedes Exemplar hat, schon dabei. Erhöhe nur, was dir wichtig ist, der Rest bleibt egal.
 3. "Preise suchen" zeigt die zehn billigsten Angebote direkt darunter. Ein Klick auf ein Angebot öffnet es auf der Trade-Seite.
    "Trade-Seite" öffnet die ganze Suche im Browser, auch für die Livesuche.
-Passt kein Angebot auf alles, lockert das Tool die Suche und sagt es dazu. Was du mit "Pflicht" markierst, bleibt dabei.
+Gesucht wird zuerst mit allen Werten. Gibt es so nichts oder nur Angebote, die seit über 3 Tagen stehen, lockert das Tool die Suche und sagt es dazu. Was du mit "Pflicht" markierst, bleibt dabei.
 "Welcher Modifier macht es teuer?" sucht je einmal ohne einen der Werte und zeigt, was du sparst.
 Danach kannst du niedrigere Stufen des teuersten Modifiers vergleichen. Jede dieser Suchen kostet eine Prüfung.
 

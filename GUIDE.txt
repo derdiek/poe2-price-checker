@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.60 (test version)
+LootScale – PoE2 Price Checker 0.9.61 (test version)
 
 Up to 0.9.46 the tool was just called "PoE2 Price Checker". The exe is still PoE2PriceChecker.exe, so shortcuts and updates keep working.
 
@@ -64,7 +64,7 @@ The left part of the main window also finds items you do not own:
    For uniques, the modifiers every copy has are already there. Raise only what matters to you, the rest is ignored.
 3. "Search prices" shows the ten cheapest offers right below. Click an offer to open it on the trade site.
    "Trade site" opens the whole search in your browser, also for live search.
-If no offer matches everything, the tool loosens the search and tells you. What you mark as "Required" stays in.
+The tool first searches with all values. If nothing matches, or only offers listed for over 3 days, it loosens the search and tells you. What you mark as "Required" stays in.
 "Which modifier makes it expensive?" searches once without each of the values and shows what you save.
 After that you can compare lower tiers of the most expensive modifier. Each of these searches costs one check.
 

@@ -583,7 +583,12 @@ class Client:
                 i = 0
             best, tried = None, set()
             self.asked, self.oldest = 0, None
-            while i not in tried and len(tried) < (3 if not best or not best[0]["total"] else 2):
+            # Zuerst mit allen Werten suchen. Gelockert wird nur, wenn es so nichts gibt oder alles davon schon lange unverkauft ist.
+            strict = not item.built and item.rarity != "Unique" and len(steps) > 1 and steps[0][1] > 0
+            start, full_match, old = i, None, False
+            if strict:
+                i = 0
+            while i not in tried and len(tried) < (3 if not best or not best[0]["total"] or old else 2):
                 mods, need, desc = steps[i]
                 tried.add(i)
                 wait = self.limiter.wait_time("search")
@@ -613,6 +618,13 @@ class Client:
                     break                        # strenger ergab zu wenig, das lockere Ergebnis bleibt
                 if item.built and r["total"]:
                     break                        # Item-Suche: gibt es Treffer mit allem Gewählten, zählen nur die
+                if strict and i == 0:
+                    full_match = r["total"], self._fetch(r) if r["result"] else []
+                    if any(not is_stale(l) for l in full_match[1]):
+                        break
+                    old = bool(full_match[1])
+                    i = start or (1 if old else min(2, len(steps) - 1))
+                    continue
                 if r["total"] > MANY and i > 0 and len(tried) == 1:
                     i = 0                        # sehr viele Treffer: gibt es auch genug mit allen Modifiern?
                 elif r["total"] < ENOUGH and i + 1 < len(steps):
@@ -633,7 +645,7 @@ class Client:
             if main and listings and not item.built and getattr(main, "manual", None) in (None, main.bound(discount)):      # eigene Vorgabe gilt
                 dps = sorted(compare.properties(l["item"]).get(main.prop, 0) for l in listings)
                 above = dps[len(dps) // 2] > main.value * NEAR
-            if above:
+            if above and (not strict or level or old or main.prop in DPS):      # Rüstungen: frische Angebote mit allen Werten bleiben der Maßstab, mit Hinweis
                 try:
                     near = self._near(item, main, steps, level, listings, discount, opts, prices, progress)
                 except TradeError:
@@ -644,7 +656,9 @@ class Client:
             return {"total": r["total"], "span": min(10 if item.built else 20, len(r["result"])), "listings": listings, "desc": desc, "relaxed": relaxed, "used": used,
                     "above": above, "main": main and main.prop, "missed": full - need, "searches": len(tried),
                     "saved": self.oldest if not self.asked else None,       # ohne neue Anfrage beantwortet
-                    "wanted": compare.snapshot(steps[level][0] or active, discount),
+                    "wanted": compare.snapshot(steps[0 if full_match and full_match[1] else level][0] or active, discount),
+                    "exact": full_match[1] if full_match and relaxed else [],       # passen ganz, sind aber alle schon lange unverkauft oder viel stärker
+                    "no_exact": bool(full_match) and not full_match[1],
                     "url": f"{BASE}/trade2/search/poe2/{urllib.parse.quote(self.league)}/{urllib.parse.quote(r['id'])}"}
 
 

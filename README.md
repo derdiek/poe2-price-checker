@@ -45,9 +45,9 @@ sammeln sich die Preise, ein Klick zeigt die Einzelheiten.
 
 ## So wird gesucht
 1. Alle Modifier werden gelesen und mit Abschlag (Standard 10 %) gesucht.
-2. Bei weniger als 3 Treffern lockert das Tool die Suche: erst ohne Nebenwerte (Regeneration, Lichtradius usw.),
-   dann dürfen 1, 2 oder 3 wichtige Modifier fehlen. Ab 5 wichtigen Modifiern beginnt es gleich mit „einer darf fehlen“
-   und sucht nur bei sehr vielen Treffern strenger. Das Fenster nennt die verwendete Stufe.
+2. Zuerst sucht das Tool mit allen Werten. Gelockert wird nur, wenn es so kein Angebot gibt oder alle seit über 3 Tagen stehen:
+   dann dürfen 1, 2 oder 3 wichtige Modifier fehlen. Was ganz passt, steht trotzdem oben. Haben bei Waffen alle passenden
+   Angebote viel mehr DPS, sucht es zusätzlich nach ähnlicher DPS. Das Fenster nennt die verwendete Stufe.
 3. Elementarwiderstände zählen als Summe. Bei Waffen zählt die DPS (bei gemischtem Schaden stehen gesamt, physisch und elementar da, gesucht wird mit dem Hauptwert), bei Rüstungen der Abwehrwert (mit 20 % Qualität).
 4. Bei Uniques zählen nur Modifier mit Wertebereich, feste Werte sind abgewählt.
 5. Runen, Salbungen und Basiswerte sind abgewählt, lassen sich aber anhaken. Danach „Suchen“ drücken.

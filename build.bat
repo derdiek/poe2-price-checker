@@ -1,5 +1,5 @@
 @echo off
-rem Version 0.9.60 (steht auch in pricecheck\version.py, version.txt, den Anleitungen und news.json)
+rem Version 0.9.61 (steht auch in pricecheck\version.py, version.txt, den Anleitungen und news.json)
 cd /d "%~dp0"
 if not exist build\venv py -m venv build\venv
 build\venv\Scripts\python -m pip install -q pyinstaller || exit /b 1

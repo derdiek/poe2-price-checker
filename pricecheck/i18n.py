@@ -199,6 +199,11 @@ EN = {
         "Careful: the cheapest listing is far below the next ones, possibly bait.",
     "Schon das günstigste ist seit {t} unverkauft. Realistisch ist vermutlich weniger.":
         "Even the cheapest has been unsold for {t}. The realistic price is probably lower.",
+    "Mit allen Werten gibt es nur alte Angebote, ab {p} (seit {t}). Sie stehen oben, der Preis kommt von ähnlichen.":
+        "With all values there are only old listings, from {p} (for {t}). They are at the top, the price comes from similar ones.",
+    "Die mit allen Werten haben viel mehr DPS, ab {p}. Sie stehen oben, der Preis kommt von ähnlichen.":
+        "Those with all values have much more DPS, from {p}. They are at the top, the price comes from similar ones.",
+    "Kein Angebot hat alle Werte. Deins ist vermutlich mehr wert.": "No listing has all values. Yours is probably worth more.",
     "Ungültige Zahl bei: {m}": "Invalid number at: {m}",
     # Tooltip
     "{a} von {b} gesuchten Werten passen": "{a} of {b} searched values match", "Angebot": "Listing", "Dein Item": "Your item",

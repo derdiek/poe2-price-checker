@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.61",
+  "de": ["Preischeck im Spiel: Das Tool sucht jetzt zuerst Items mit allen Werten deines Items. Schwächere zieht es nur heran, wenn es keine passenden gibt oder alle seit über 3 Tagen unverkauft sind"],
+  "en": ["In-game price check: the tool now first looks for items with all values of yours. Weaker ones are only used if there are no matches or all of them have been unsold for over 3 days"]},
  {"version": "0.9.60",
   "de": ["Item-Suche: Mit Strg+V eingefügte Items behalten jetzt Rüstung, Ausweichen und Energieschild und werden nicht mehr nur auf derselben Basis gesucht"],
   "en": ["Item search: items pasted with Ctrl+V now keep armour, evasion and energy shield, and are no longer searched on the same base only"]},

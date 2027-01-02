@@ -3,10 +3,11 @@ import json
 from corpus_check import P, R, text, trade
 class Market(trade.Client):
     """Waffen als (DPS, passende Modifier, Preis in ex), gefiltert wie auf der Trade-Seite."""
+    age = ""
     def __init__(self, offers): super().__init__("X"); self.offers, self.asked_for = offers, []; self.found = {}; self.memo = {}
     def _request(self, policy, path, body=None):
         if policy == "fetch":
-            return {"result": [{"listing": {"price": {"amount": p, "currency": "exalted"}}, "item": {"extended": {k: d for k in trade.DPS + trade.DEFENCE}}}
+            return {"result": [{"listing": {"price": {"amount": p, "currency": "exalted"}, "indexed": self.age}, "item": {"extended": {k: d for k in trade.DPS + trade.DEFENCE}}}
                                for d, _, p in (self.offers[int(i)] for i in path.split("/fetch/")[1].split("?")[0].split(","))]}
         q = body["query"]; eq = q["filters"]["equipment_filters"]["filters"].values(); rng = max(eq, key=lambda r: r["min"]); need = sum(s.get("value", {}).get("min", 0) for s in q["stats"])
         ids = [str(i) for i, (d, m, p) in sorted(enumerate(self.offers), key=lambda x: x[1][2]) if rng["min"] <= d <= rng.get("max", 1e9) and m >= need]
@@ -42,10 +43,11 @@ for it in armour:
     strong = [(2 * d, 9, 50 + i) for i in range(20)]
     c, r = run(it, [(d * 1.1, 9, 5 + i) for i in range(20)]); assert not r["above"] and r["main"] == m.prop and all(t is None for t, _ in c.asked_for)
     c, r = run(it, strong + [(d * 1.05, 9, 60 + i) for i in range(20)]); assert r["above"], "teurer als die stärkeren"
-    c, r = run(it, strong); n = sum(t is not None for t, _ in c.asked_for); extra.append(n); assert r["above"] and n == 1, c.asked_for
-    steps, level = c.plan(it)[0], next(i for i, s in enumerate(c.plan(it)[0]) if s[1] == c.asked_for[0][1])
+    c, r = run(it, strong); n = sum(t is not None for t, _ in c.asked_for); extra.append(n); assert r["above"] and n == (len(c.plan(it)[0]) == 1 or not c.plan(it)[0][0][1]), c.asked_for      # frische mit allen Werten: nicht lockern
+    Market.age = "2020-01-01T00:00:00Z"
+    steps, level = c.plan(it)[0], c.plan(it)[1]
     if level + 1 < len(steps):
         need = steps[level + 1][1]; c, r = run(it, strong + [(d * 1.05, need, 3 + i) for i in range(20)])
-        assert not r["above"] and r["listings"][0]["amount"] == 3 and need >= 1 and ("Abwehrwert" in r["desc"] or "defence" in r["desc"]), (it.title, r["desc"], c.asked_for)
-    m.manual = d * .5; c, r = run(it, strong); assert all(t is None for t, _ in c.asked_for); m.manual = None
+        assert not r["above"] and r["listings"][0]["amount"] == 3 and need >= 1 and r["relaxed"] and r["exact"], (it.title, r["desc"], c.asked_for)
+    Market.age = ""; m.manual = d * .5; c, r = run(it, strong); assert all(t is None for t, _ in c.asked_for); m.manual = None
 print("Abwehrwerte geprüft:", len(armour), "Rüstungsteile, höchstens", max(extra), "Zusatzsuche")

@@ -1690,6 +1690,13 @@ class Overlay(Movable):
             price, gone, new = r["before"]
             diff = [t("ohne {m}", m=m) for m in gone] + [t("mit {m}", m=m) for m in new]
             text += "\n" + t("Vorher ab {p}. Geändert: {list}", p=price, list="; ".join(diff))
+        exact = r.get("exact") or []
+        if exact:
+            p = trade.fmt_price(exact[0]["amount"], exact[0]["currency"])
+            text += "\n" + (t("Mit allen Werten gibt es nur alte Angebote, ab {p} (seit {t}). Sie stehen oben, der Preis kommt von ähnlichen.", p=p, t=age(exact[0]))
+                            if all(map(trade.is_stale, exact)) else t("Die mit allen Werten haben viel mehr DPS, ab {p}. Sie stehen oben, der Preis kommt von ähnlichen.", p=p))
+        elif r.get("no_exact") and not r.get("above"):
+            text += "\n" + t("Kein Angebot hat alle Werte. Deins ist vermutlich mehr wert.")
         if s["stale"]:
             text += "\n" + (t("{a} von {b} stehen seit über 3 Tagen, die Mitte zählt nur neuere.", a=s["stale"], b=s["count"])
                             if s["fresh_only"] else t("{a} von {b} stehen seit über 3 Tagen.", a=s["stale"], b=s["count"]))
@@ -1704,8 +1711,10 @@ class Overlay(Movable):
         g = self.list
         g.columnconfigure(1, weight=1)
         stats = self.app.parser.stats
-        fits = [cmp.matches(r["wanted"], l["item"], stats) if l.get("item") and r["wanted"] else (0, 0) for l in r["listings"]]
-        order = sorted(zip(fits, r["listings"]), key=lambda x: 0 if self.item.built else -x[0][0])      # die passendsten zuerst, bei Gleichstand und in der Item-Suche gilt die Preisfolge
+        known = {l["item"].get("id") for l in exact if l.get("item")} - {None}
+        rows = exact + [l for l in r["listings"] if not l.get("item") or l["item"].get("id") not in known]
+        fits = [cmp.matches(r["wanted"], l["item"], stats) if l.get("item") and r["wanted"] else (0, 0) for l in rows]
+        order = sorted(zip(fits, rows), key=lambda x: 0 if self.item.built else -x[0][0])      # die passendsten zuerst, bei Gleichstand und in der Item-Suche gilt die Preisfolge
         for i, ((ok, n), l) in enumerate(order):
             stale = trade.is_stale(l)
             cells = [label(g, trade.fmt_price(l["amount"], l["currency"]), DIM if stale else GOLD, 9, True)]
