@@ -62,7 +62,7 @@ DESECRATED = {k: v for k, v in MODS.items() if v["domain"] == "desecrated" and v
 table, index = [], {}
 def pool(tags, mods, cat):
     found = {}
-    for affix, kind, k in mods:
+    for affix, kind, k in sorted(mods, key=lambda x: (x[0], x[1], "#" not in NUM.sub("#", MODS[x[2]].get("text") or ""), x[2])):        # feste Reihenfolge, Texte mit Zahl zuerst
         m = MODS[k]; parts = line(m["text"], cat, kind) if m.get("text") else []
         if not parts: continue
         key = (affix, kind, tuple(tuple(p[2]) for p in parts), tuple(p[0] for p in parts) if parts[0][3] is None else None)
@@ -76,6 +76,30 @@ def pool(tags, mods, cat):
         if key not in index: index[key] = len(table); table.append(row)
         out.append(index[key])
     return sorted(out, key=lambda i: (table[i][0], table[i][1], table[i][2][0][0].lstrip("+#% ").lower()))
+
+def together(mods, cat, limit):
+    """Suchwert -> höchste Summe, wenn mehrere Modifier mit demselben Wert auf einem Item sind. Nur, wo das mehr ist als ein einzelner.
+    Gleiche Gruppe schließt sich aus, je Seite höchstens limit, höchstens ein entweihter."""
+    found = collections.defaultdict(dict)
+    for side, kind, k in mods:
+        if side > 1 or not MODS[k].get("text"): continue
+        for p in line(MODS[k]["text"], cat, kind):
+            if p[4] is not None and not p[5] and p[4] > 0:
+                key = side, kind == "desecrated", frozenset(MODS[k].get("groups") or [k])
+                found[p[2][0]][key] = max(p[4], found[p[2][0]].get(key, 0))
+    out = {}
+    for i, one in sorted(found.items()):
+        rows = sorted(one.items(), key=lambda x: -x[1])
+        def best(n, used, sides, des):
+            if n == len(rows): return 0
+            (side, d, g), v = rows[n]
+            top = best(n + 1, used, sides, des)
+            if not g & used and sides[side] < limit and not (d and des):
+                top = max(top, v + best(n + 1, used | g, (sides[0] + (side == 0), sides[1] + (side == 1)), des or d))
+            return top
+        total = round(best(0, frozenset(), (0, 0), False), 2)
+        if total > rows[0][1]: out[i] = total
+    return out
 
 classes, place = [], {}                                  # place: Basis -> (Itemart, Unterart)
 for cls, name in CLASSES:
@@ -95,24 +119,25 @@ for cls, name in CLASSES:
         g = groups[key]; g[0] |= set(t); g[1] |= mods; g[2] += names
     if not groups: continue
     cat = CATEGORY[cls]; variants, who = [], []
+    limit = 2 if cls in ("Jewels", "Tablet") else 1 if "Flasks" in cls or cls == "Charms" else 3
     many = len(groups) > 1
     for key, (tags, mods, names) in groups.items():
-        p = pool(tags, mods, cat); names = list(dict.fromkeys(names))
-        if key in ARMOUR: variants.append([*ARMOUR[key][:2], "", ARMOUR[key][2], p]); who.append(names)
+        p = pool(tags, mods, cat); names = list(dict.fromkeys(names)); sums = together(mods, cat, limit)
+        if key in ARMOUR: variants.append([*ARMOUR[key][:2], "", ARMOUR[key][2], p, sums]); who.append(names)
         elif many and cls != "Waystones":
             fine = [n for n in names if n in P.bases]
-            variants += [[n, de_base.get(n, n), n, [], p] for n in fine]; who += [[n] for n in fine]
-        else: variants.append(["", "", "", [], p]); who.append(names)
-    if cls == "Waystones": variants = [["", "", "", [], sorted({i for v in variants for i in v[4]}, key=lambda i: (table[i][0], table[i][2][0][0].lstrip("+#% ").lower()))]]
+            variants += [[n, de_base.get(n, n), n, [], p, sums] for n in fine]; who += [[n] for n in fine]
+        else: variants.append(["", "", "", [], p, sums]); who.append(names)
+    most = {k: max(v[5].get(k, 0) for v in variants) for k in sorted({k for v in variants for k in v[5]})}
+    if cls == "Waystones": variants = [["", "", "", [], sorted({i for v in variants for i in v[4]}, key=lambda i: (table[i][0], table[i][2][0][0].lstrip("+#% ").lower())), most]]
     if many and cls not in ("Waystones", "Jewels"):
         order = lambda i: (table[i][0], table[i][1], table[i][2][0][0].lstrip("+#% ").lower())
         full = {}
         for v in variants:                              # „egal“: alles, was auf irgendeiner Variante geht, je Modifier die längste Stufenliste
             for i in v[4]:
                 k = json.dumps([table[i][0], table[i][1], [[s[0], s[2]] for s in table[i][2]]]); full[k] = max(full.get(k, i), i, key=lambda j: len(table[j][3]))
-        variants.insert(0, ["", "", "", [], sorted(full.values(), key=order)]); who.insert(0, [])
+        variants.insert(0, ["", "", "", [], sorted(full.values(), key=order), most]); who.insert(0, [])
     if cls != "Waystones": place.update({n: (len(classes), i) for i, names in enumerate(who) for n in names})
-    limit = 2 if cls in ("Jewels", "Tablet") else 1 if "Flasks" in cls or cls == "Charms" else 3
     classes.append([cls, name, cat, limit, variants])
 # Uniques: Modifier aus Path of Building, Sonderfälle mit wechselnden Modifiern aus den Spieldaten. Seite 3 = weder Präfix noch Suffix
 def add(row):

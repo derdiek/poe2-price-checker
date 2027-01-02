@@ -161,6 +161,7 @@ class Target:
     props: tuple = ()
     gem: bool = False
     sure: list = field(default_factory=list)        # davon hat jedes Exemplar
+    sums: dict = field(default_factory=dict)        # Suchwert -> höchste Summe aus mehreren Modifiern
 
 
 class Data:
@@ -214,7 +215,7 @@ class Data:
         base = name[0] if name else v[2]
         title = own(name[0], name[1]) if name else own(cls, de) + (f" ({own(v[0], v[1])})" if v[0] else "")
         # Art der Abwehr ohne Basis: nur Items, die jeden dieser Werte wirklich haben
-        return Target(title, "normal", base, category=cat, mods=v[4], props=props)
+        return Target(title, "normal", base, category=cat, mods=v[4], props=props, sums=v[5])
 
     def needs(self, c, v):
         """Abwehrwerte, die eine Unterart wie „Rüstung und Energieschild“ ausmachen."""
@@ -227,6 +228,12 @@ class Data:
             flat = [x for t in row[3] for x in t[k + 1] if x is not None]
             p.parts.append(Part(en, de, ids, lower, (min(flat), max(flat)) if flat else None))
         return p
+
+    @staticmethod
+    def possible(target, p):
+        """Möglicher Bereich im Feld „Möglich“. Die Trade-Seite zählt gleiche Werte zusammen, also zählt auch hier die höchste Summe."""
+        low, high = p.shown_span
+        return low, high if p.lower else max(high, target.sums.get(p.ids[0], high))
 
     def title(self, i):
         return "\n".join(own(s[0], s[1]) for s in self.mods[i][2])

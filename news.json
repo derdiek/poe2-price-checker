@@ -1,7 +1,7 @@
 [
  {"version": "0.9.58",
-  "de": ["Items aus Guides: auch die Werte werden übernommen, um deinen Abschlag gesenkt", "Gewählte Modifier stehen getrennt nach Präfixen und Suffixen"],
-  "en": ["Items from guides: the values are now taken over too, lowered by your percentage", "Chosen modifiers are grouped into prefixes and suffixes"]},
+  "de": ["Items aus Guides: auch die Werte werden übernommen, um deinen Abschlag gesenkt", "Gewählte Modifier stehen getrennt nach Präfixen und Suffixen", "„Möglich“ zeigt den ganzen Bereich, auch wenn zwei Modifier sich addieren. Im Angebotsvergleich stehen sie einzeln"],
+  "en": ["Items from guides: the values are now taken over too, lowered by your percentage", "Chosen modifiers are grouped into prefixes and suffixes", "“Possible” shows the full range, even when two modifiers add up. The offer comparison lists them separately"]},
  {"version": "0.9.57",
   "de": ["Item-Suche viel kompakter: nur die gewählten Modifier sind zu sehen, weitere holst du mit „+“ aus einer Liste",
          "Die Angebote erscheinen direkt unter der Auswahl, du musst nicht mehr hin und her wechseln"],

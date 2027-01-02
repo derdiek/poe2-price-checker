@@ -40,6 +40,10 @@ for c, x in enumerate(D.classes):
         t = D.by_class(c, v)
         for i in t.mods:
             r = D.pick(i); r.set_tier(0); it, _ = query(t, [r]); assert it.mods and all(m.ids for m in it.mods), (x[0], r.row)
+# „Möglich“ zeigt die höchste Summe aus mehreren Modifiern, die Stufen bleiben einzeln
+sw = D.by_class(n("Two Hand Swords")); p = pick(sw, "increased physical damage", 0).parts[0]; assert D.possible(sw, p) == (40, 258) and p.span == (40, 179), D.possible(sw, p)
+p = pick(sw, "attack speed", 1).parts[0]; assert D.possible(sw, p) == (5, 28); assert D.possible(name("ventor's gamble"), D.pick(name("ventor's gamble").sure[0]).parts[0])
+assert all(len(v) == 6 and all(x > 0 for x in v[5].values()) for c in D.classes for v in c[4])
 # Fenster
 a = app.App(hotkeys=False); a.parser = Parser(trade.reference("stats"), trade.reference("items")); a.client = C("Standard"); got, urls = [], []
 a.search = lambda **k: got.append((a.item, k)); win.open_url = urls.append

@@ -73,23 +73,21 @@ def matches(wanted, raw, stats):
 
 
 def _total(same):
-    """Gleiche Modifier zusammenzählen wie die Trade-Seite. Getrennt stehen sie da, wenn einer davon z. B. gecraftet oder fixiert ist."""
+    """Gleiche Modifier zusammenzählen wie die Trade-Seite. Getrennt stehen sie da, wenn einer davon z. B. gecraftet oder fixiert ist.
+    -> (Text, Summe, einzelne Texte bei mehreren)"""
     values = [m["value"] for m in same]
     if len(same) == 1 or None in values:
-        return same[0]["text"], values[0]
-    value = sum(values)
-    text = same[0]["text"]
-    if len(re.findall(NUM, text)) == 1:
-        return re.sub(NUM, lambda n: ("+" if n[0][0] == "+" else "") + f"{abs(value) if n[0][0] != '-' else value:g}", text), value
-    return " + ".join(m["text"] for m in same), value
+        return same[0]["text"], values[0], []
+    texts = [m["text"] for m in same]
+    return " + ".join(texts), sum(values), texts
 
 
 def compare(wanted, raw, stats):
     """-> (Zeilen zu den gesuchten Werten, übrige Modifier des Angebots)
-    Zeile: text, own, value, state = ok | low (vorhanden, aber zu schwach) | missing"""
+    Zeile: text, own, value, parts (einzelne Modifier, wenn value ihre Summe ist), state = ok | low (vorhanden, aber zu schwach) | missing"""
     mods, props, rows, used = listing_mods(raw, stats), properties(raw), [], set()
     for s in wanted:
-        text, value, there = s["text"], None, False
+        text, value, there, parts = s["text"], None, False, []
         if s["kind"] == "prop":
             value = props.get(s["prop"])
             there = value is not None
@@ -105,7 +103,7 @@ def compare(wanted, raw, stats):
                 found = {}
                 for i in hits:
                     found.setdefault(mods[i]["id"], []).append(mods[i])
-                text, value = (min if s["lower"] else max)((_total(same) for same in found.values()), key=lambda x: x[1] or 0)
+                text, value, parts = (min if s["lower"] else max)((_total(same) for same in found.values()), key=lambda x: x[1] or 0)
         if not there:
             state, value = "missing", None
             if s["kind"] not in ("prop", "pseudo"):
@@ -114,5 +112,5 @@ def compare(wanted, raw, stats):
             state = "ok"
         else:
             state = "ok" if (value <= s["bound"] + .01 if s["lower"] else value >= s["bound"] - .01) else "low"
-        rows.append({"text": text, "own": s["own"], "value": value, "state": state, "kind": s["kind"]})
+        rows.append({"text": text, "own": s["own"], "value": value, "state": state, "kind": s["kind"], "parts": parts})
     return rows, [m["text"] for i, m in enumerate(mods) if i not in used]

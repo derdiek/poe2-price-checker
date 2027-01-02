@@ -1200,7 +1200,7 @@ class Tooltip:
                 label(g, text, DIM, 8).grid(row=0, column=c, sticky="e", padx=(10, 0))
             for i, r in enumerate(rows, 1):
                 mark, color = self.MARK[r["state"]]
-                text = t(r["text"]) if r["kind"] in ("prop", "pseudo") else r["text"].replace("\n", " / ")
+                text = t(r["text"]) if r["kind"] in ("prop", "pseudo") else "\n".join(x.replace("\n", " / ") for x in r["parts"] or [r["text"]])
                 label(g, mark, color, 9, True).grid(row=i, column=0, sticky="nw", padx=(0, 5))
                 label(g, text, DIM if r["state"] == "missing" else TEXT, 9, wrap=self.WRAP).grid(row=i, column=1, sticky="w")
                 value = t("fehlt") if r["state"] == "missing" else "" if r["value"] is None else num(r["value"])
@@ -2563,7 +2563,7 @@ class Finder:
         for r, p in enumerate(pick.parts, n):
             if p.span:
                 b = put(entry(g, 7), r, 2)
-                low, high = p.shown_span
+                low, high = self.data.possible(self.target, p)
                 v = p.least if p.limit is not None or not pick.sure else low
                 b.insert(0, "" if v is None else num(v))
                 b.bind("<KeyRelease>", lambda e, p=p, b=b: self._value_typed(pick, p, b, e))
