@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.57 (Testversion)
+LootScale – PoE2 Price Checker 0.9.58 (Testversion)
 
 Bis 0.9.46 hieß das Tool nur "PoE2 Price Checker". Die exe heißt weiter PoE2PriceChecker.exe, damit Verknüpfungen und Updates klappen.
 
@@ -68,7 +68,8 @@ Danach kannst du niedrigere Stufen des teuersten Modifiers vergleichen. Jede die
 
 Einfügen geht im Feld "Name oder Item" mit Strg+V oder mit dem Knopf "Einfügen":
 - Ein im Spiel kopiertes Item. Seine Modifier sind dann ausgewählt, die Werte um den eingestellten Abschlag gesenkt.
-- Ein Item aus einem Guide. Mach mit Win+Umschalt+S einen Ausschnitt vom Item oder kopiere seinen Text. Übernommen werden der Name und die Modifier, die auf dem Item stehen.
+- Ein Item aus einem Guide. Mach mit Win+Umschalt+S einen Ausschnitt vom Item oder kopiere seinen Text. Übernommen werden die Modifier, die auf dem Item stehen, mit ihren Werten abzüglich Abschlag.
+  Bei Uniques zählt nur der Name.
   Steht keine Itemart dabei, wähle sie vorher. Das Bild liest das Tool nur auf deinem PC. Unter Linux geht nur Text.
 
 GEFORCE NOW

@@ -100,9 +100,16 @@ MODS = "#% INCREASED PHYSICAL DAMAGE (LOCAL)\n+5 TO LEVEL OF ALL MELEE SKILLS\nA
 en = lambda: [D.mods[i][2][0][0] for i in f.picks]
 clip[0] = "Rare Quarterstaff\nQUARTERSTAFF: ITEM LEVEL 82\n" + MODS + "\nSTAT PRIORIN\nREQUIRED:\n1. #% INCREASED ATTACK SPEED"; f.paste()
 assert f.target.category == "weapon.warstaff" and sorted(en()) == ["#% increased Physical Damage", "+# to Level of all Melee Skills", "Adds # to # Physical Damage"], (f.target, en())      # die Prioritätenliste zählt nicht
-assert not f.item().mods[0].manual and not any(p.auto for p in f.picks.values())
+limits = lambda: {D.mods[i][2][0][0]: p.parts[0].limit for i, p in f.picks.items()}
+assert list(limits().values()) == [None, 5, 24.75] and not any(p.auto for p in f.picks.values()), limits()        # ohne Zahl kein Wert, Skill-Level ohne Abschlag
+# Schwert von einem Guide-Bild: Rune und Modifier mit gleichem Text, „28%“ als „2896“ gelesen
+clip[0] = "GALE BEAK\nGREATSWORD\nTWO HAND SWORD: ITEM LEVEL 77\nQUALITY: +20%\nPHYSICAL DAMAGE: 591-1238 (1170.9 DPS)\nRANGE:\n16\n4096 INCREASED PHYSICAL DAMAGE\nGRANTS SKILL: LEVEL 17 BLOOD POOL\n234% INCREASED PHYSICAL DAMAGE\nADDS 51 TO 86 PHYSICAL DAMAGE\n*174 TO ACCURACY RATING\n2896 INCREASED ATTACK SPEED\n[PRESS ALT TO INSPECTI"; f.paste()
+assert f.target.category == "weapon.twosword" and limits() == {"#% increased Physical Damage": 210, "Adds # to # Physical Damage": 61.65, "+# to Accuracy Rating": 156, "#% increased Attack Speed": 25}, (f.target.category, limits())
+heads = sorted((int(w.grid_info()["row"]), w.cget("text")) for w in f.rows.winfo_children() if w.winfo_class() == "Label" and w.cget("text") in [i18n.t(f.SIDE[k]) for k in (0, 1)])
+assert [x for _, x in heads] == [i18n.t("Präfixe"), i18n.t("Suffixe")] and all((int(f.inputs[i][0].grid_info()["row"]) > heads[1][0]) == (D.mods[i][0] == 1) for i in f.picks), heads
+assert sorted(w.get() for i in f.picks for w in f.inputs[i] if w.winfo_class() == "Entry") == ["156", "210", "25", "61.65"] or "61,65" in str([w.get() for i in f.picks for w in f.inputs[i] if w.winfo_class() == "Entry"])
 f.clear(); clip[0] = MODS; f.paste(); assert not f.target and f.note.cget("text"); f.kind.current(n("Spears")); f._kind_changed(); f.paste(); assert f.target.category == "weapon.spear" and len(f.picks) == 3
-clip[0] = "Stiefel\n• 30% erhöhte Bewegungsgeschwindigkeit\n• +100 zu maximalem Leben\n• +40% zu Feuerwiderstand"; f.paste(); assert f.target.category == "armour.boots" and len(f.picks) == 3, en()
+clip[0] = "Stiefel\n• 30% erhöhte Bewegungsgeschwindigkeit\n• +100 zu maximalem Leben\n• +40% zu Feuerwiderstand"; f.paste(); assert f.target.category == "armour.boots" and sorted(limits().values()) == [27, 36, 90], limits()
 clip[0] = "Unsinn"; f.paste(True); assert f.note.cget("text") and f.target
 clip[0] = "Item Class: Rings\nRarity: Unique\nVentor's Gamble\nGold Ring\n--------\nItem Level: 80\n--------\n+70 to maximum Life\n-10% to Fire Resistance\n+35% to Cold Resistance\n+20% to Lightning Resistance\n30% increased Rarity of Items found"; f.paste()
 assert f.target.name == "Ventor's Gamble" and len(f.picks) == 6 and 63 in [m.manual for m in f.item().mods], [(m.text, m.manual) for m in f.item().mods]

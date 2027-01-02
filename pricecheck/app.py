@@ -12,7 +12,7 @@ from tkinter import ttk
 from . import compare as cmp, finder, i18n, link, scan, trade, update
 from .german import is_german
 from .i18n import decimal, t
-from .item import DETAILS, PROP_LABEL, ParseError, Parser
+from .item import DETAILS, PROP_LABEL, Mod, ParseError, Parser
 from .paths import DATA
 from .system import win
 from .version import VERSION
@@ -2203,7 +2203,7 @@ class Finder:
         self.app.post(lambda: self.say(error, True) if error else self.take_guide(lines))
 
     def take_guide(self, lines):
-        """Empfohlenes Item aus einem Guide: Name, Basis oder Itemart und die genannten Modifier, ohne Werte."""
+        """Empfohlenes Item aus einem Guide: Name, Basis oder Itemart und die genannten Modifier, Werte mit dem eingestellten Abschlag."""
         name, kind = self.data.guide_target(lines)
         if not name and kind is None:
             kind = self.kind.current()                      # schon gewählte Itemart gilt
@@ -2212,8 +2212,8 @@ class Finder:
         unique = name and len(name) < 6
         c, v = (name[5], name[6]) if name and not unique else (kind, 0)
         target = self.data.by_name(name) if unique else self.data.by_class(c, v)
-        ids, left = ([], []) if unique else self.data.guide_mods(target, lines)          # ein Unique hat seine eigenen Modifier
-        extra = []
+        ids, left = ({}, []) if unique else self.data.guide_mods(target, lines)          # ein Unique hat seine eigenen Modifier
+        extra, off = [], self.app.cfg["discount"]
         if not unique and not ids:
             return self.say(t("Keinen passenden Modifier erkannt. Nimm den Bildausschnitt möglichst nah am Text auf."), True)
         self.clear()
@@ -2225,12 +2225,17 @@ class Finder:
         self._show(target)
         if not unique:
             self.picks = {i: self.data.pick(i) for i in ids}
+            for i, v in ids.items():
+                p = self.picks[i].parts[0]
+                if v is not None and p.span:
+                    p.least = Mod(p.text.replace("#", "1"), "explicit", -abs(v) if p.lower else v, lower_better=p.lower, key=True).bound(off / 100)
             while not self._fits():
                 extra.insert(0, self.picks.popitem()[0])
             self._fill()
         names = lambda found: "; ".join(self.data.title(i).replace("\n", " / ") for i in found)
         self.say(" ".join(filter(None, (
             t("Unique aus dem Guide erkannt. Gesucht wird nach dem Namen, Werte kannst du erhöhen.") if unique
+            else t("Aus dem Guide übernommen, mit {n} % Abschlag auf die Werte.", n=off) if any(v is not None for v in ids.values())
             else t("Aus dem Guide übernommen. Wie hoch die Werte sein sollen, legst du bei „Stufe“ oder „Ab“ fest."),
             t("Nicht übernommen: {list}", list=names(extra)) if extra else "",
             t("Auf diesem Item nicht möglich: {list}", list="; ".join(left)) if left else ""))))
@@ -2404,12 +2409,16 @@ class Finder:
         chosen = sorted(self.picks, key=side)
         if chosen:
             tiers = any(self.data.mods[i][0] != 3 for i in chosen)
-            for k, text in enumerate(("Modifier", "Stufe" if tiers else "", "Ab", "Möglich", "Pflicht" if any(not self.picks[i].sure for i in chosen) else "")):
+            for k, text in enumerate(("", "Stufe" if tiers else "", "Ab", "Möglich", "Pflicht" if any(not self.picks[i].sure for i in chosen) else "")):
                 label(self.rows, text and t(text), DIM, 9).grid(row=0, column=k, sticky="w" if k < 4 else "", padx=(8 if k else 0, 0))
         else:
             tk.Frame(self.rows, bg=BG, height=1).grid(row=0, column=0)
-        n = 1
+        n, last = 0, None
         for i in chosen:
+            kind = self.data.mods[i][0]
+            if kind != last:                        # Überschrift, die erste steht in der Zeile mit den Spaltennamen
+                label(self.rows, t(self.SIDE[kind]), GOLD, 9, True).grid(row=n, column=0, sticky="w", pady=(4 if n else 0, 0))
+                n, last = n + 1, kind
             n += self._row(i, n)
         self._list()
         self._fit()
@@ -2418,7 +2427,7 @@ class Finder:
         """Die Tabelle ist so hoch wie ihr Inhalt. Wird es eng, bekommt sie einen Scrollbalken."""
         need, room = self.rows.winfo_reqheight(), self.box.winfo_height() - self.plus.winfo_reqheight() - 16
         if self.result.visible and not self.opened():
-            room = max(110, self.win.winfo_height() // 4)                   # den Rest braucht das Ergebnis
+            room = max(110, self.win.winfo_height() * 3 // 10)                   # den Rest braucht das Ergebnis
         high = max(1, min(need, max(90, int(room * .5)) if self.opened() else max(60, room)))
         self.canvas.config(height=high, scrollregion=(0, 0, 1, need))
         if need > high:
@@ -2523,7 +2532,7 @@ class Finder:
     def _row(self, i, n):
         """Ein Modifier je Zeile: Text, Stufe, Mindestwert, möglicher Bereich, Pflicht und ✕ zum Entfernen."""
         pick, boxes, g = self.picks[i], [], self.rows
-        name = label(g, self._text(i), GOLD, 9, wrap=360)
+        name = label(g, self._text(i), TEXT, 9, wrap=360)
         name.grid(row=n, column=0, rowspan=len(pick.parts), sticky="w", pady=2)
         gone = label(g, "✕", DIM, 10, cursor="hand2", padx=6)
         gone.grid(row=n, column=5, padx=(4, 0))

@@ -49,6 +49,20 @@ def guide_line(s):
     return plain(_key(re.sub(r"\s*\((?:local|lokal|implicit|rune|desecrated|crafted|fractured)\)", "", s, flags=re.I)).lstrip("+"))
 
 
+def guide_value(line, text):
+    """Zahl zu einem im Guide erkannten Modifier, bei „51 bis 86“ die Mitte wie auf der Trade-Seite. None ohne Zahl."""
+    want = text.count("#")
+    line = re.sub(r"^\s*\d{1,2}[.)]\s+", "", line)
+    if "#%" in text and "%" not in line:            # die Texterkennung liest „28%“ manchmal als „2896“
+        line = re.sub(r"(\d)96(?=\s)", r"\1%", line, count=1)
+    found = [float(x.replace(",", ".")) for x in re.findall(r"(?<![\d.,])-?\d+(?:[.,]\d+)?", line)]
+    fixed = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", text)]            # „alle 4 Sekunden“ gehört zum Text
+    for x in fixed:
+        if x in found:
+            found.remove(x)
+    return sum(found) / want if want and len(found) == want else None
+
+
 def popular(category):
     """Waffen für Angriffe: Der Schaden steckt schon in der DPS, dazu zählt vor allem das Tempo."""
     return POPULAR.get(category) or (((SPEED,), ATTACK) if category.startswith("weapon.") else ((), ()))
@@ -276,7 +290,7 @@ class Data:
         return None, None
 
     def guide_mods(self, target, lines):
-        """Modifier, die im Guide auf dem Item stehen -> ([Nummern], [auf diesem Item nicht möglich])"""
+        """Modifier, die im Guide auf dem Item stehen -> ({Nummer: Wert oder None}, [auf diesem Item nicht möglich])"""
         end = next((i for i, s in enumerate(lines) if difflib.SequenceMatcher(None, plain(s.strip()), "stat priority").ratio() > .8), None)
         lines = lines[:end]                                 # die Prioritätenliste darunter gilt nicht für dieses Item
         mine, every = {}, {}
@@ -292,7 +306,7 @@ class Data:
                     if s and (not des or guide_line(s) not in mine):
                         mine[guide_line(s)] = i
         near = lambda s, keys: next(iter([s] if s in keys else difflib.get_close_matches(s, keys, 1, .9)), None) if len(s) > 6 else None
-        picks, left, skip = [], [], False
+        picks, left, skip = {}, [], False
         for n, line in enumerate(lines):
             if skip:
                 skip = False
@@ -301,13 +315,15 @@ class Data:
             for text in (both, s):                          # lange Modifier stehen auf zwei Zeilen
                 if k := near(text, mine):
                     skip = text is both
-                    picks.append(mine[k])
+                    i, v = mine[k], guide_value(line + " " + lines[n + 1] if skip else line, self.mods[mine[k]][2][0][0])
+                    old = picks.get(i)              # Rune und Modifier mit gleichem Text: der größere Wert ist der Modifier
+                    picks[i] = old if v is None or old is not None and abs(old) >= abs(v) else v
                     break
                 if k := near(text, every):
                     skip = text is both
                     left.append(every[k])
                     break
-        return list(dict.fromkeys(picks)), list(dict.fromkeys(left))
+        return picks, list(dict.fromkeys(left))
 
     def names_of(self, en):
         return [n for n, _, _ in self.names if n[0] == en]

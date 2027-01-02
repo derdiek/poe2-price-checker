@@ -56,6 +56,7 @@ EN = {
         "The text names no item type and no known item. Choose the item type first, then paste again.",
     "Keinen passenden Modifier erkannt. Nimm den Bildausschnitt möglichst nah am Text auf.": "No matching modifier recognized. Crop the screenshot closely around the text.",
     "Unique aus dem Guide erkannt. Gesucht wird nach dem Namen, Werte kannst du erhöhen.": "Unique recognized from the guide. The search goes by its name, and you can raise values.",
+    "Aus dem Guide übernommen, mit {n} % Abschlag auf die Werte.": "Taken from the guide, with values lowered by {n} %.",
     "Aus dem Guide übernommen. Wie hoch die Werte sein sollen, legst du bei „Stufe“ oder „Ab“ fest.": "Taken from the guide. Set how high the values should be under “Tier” or “From”.",
     "Auf diesem Item nicht möglich: {list}": "Not possible on this item: {list}",
     "Alle Modifier mit veränderlichem Wert sind schon dabei. Erhöhe bei „Ab“, was dir wichtig ist. Der Rest bleibt egal.":
