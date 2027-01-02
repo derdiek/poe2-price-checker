@@ -8,7 +8,7 @@ Free price checker for Path of Exile 2 on Windows. Point at an item, press Ctrl+
   (can be turned off) and downloads an update when you click the button.
 - **Run it from source:** Python 3.11 or newer on Windows, no extra packages. Double-click `start.bat`.
 - **Build the exe yourself:** `build.bat` (uses PyInstaller).
-- **Linux (test version):** `build-linux.sh` builds it. It checks items you copy with Ctrl+C and items from the GeForce Now link,
+- **Linux (test version):** `build-linux.sh` builds it. It checks items you copy with Ctrl+Alt+C and items from the GeForce Now link,
   without the in-game hotkey and screen reading. See [LINUX.txt](LINUX.txt).
 
 ## License

@@ -56,7 +56,9 @@ EN = {
     "GeForce Now: Items aus der Websuche holen": "GeForce Now: get items from the web search",
     "Code": "Code",
     "Kopierte Items automatisch prüfen": "Check copied items automatically",
-    "Item im Spiel mit Strg+C kopieren, der Preis erscheint hier.": "Copy an item in the game with Ctrl+C, the price shows up here.",
+    "Item im Spiel mit Strg+Alt+C kopieren, der Preis erscheint hier.": "Copy an item in the game with Ctrl+Alt+C, the price shows up here.",
+    "Tipp: Kopiere mit Strg+Alt+C statt Strg+C. Dann kommen Stufen und Wertebereiche mit, und die Auswahl wird genauer.":
+        "Tip: copy with Ctrl+Alt+C instead of Ctrl+C. That includes tiers and value ranges and makes the selection more accurate.",
     "Link kopieren": "Copy link",
     "Neuer Code": "New code",
     "Den Link in GeForce Now im Browser von Steam öffnen und kopierte Items dort einfügen. Der Preis erscheint hier. Die Itemtexte laufen dafür kurz über derdiek.de.":

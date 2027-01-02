@@ -11,7 +11,7 @@ from tkinter import ttk
 from . import compare as cmp, i18n, link, scan, trade, update
 from .german import is_german
 from .i18n import decimal, t
-from .item import PROP_LABEL, ParseError, Parser
+from .item import DETAILS, PROP_LABEL, ParseError, Parser
 from .paths import DATA
 from .system import win
 from .version import VERSION
@@ -280,7 +280,7 @@ class App:
 
     def _hint(self):
         if not win.SCREEN:
-            self.hint.config(text=t("Item im Spiel mit Strg+C kopieren, der Preis erscheint hier.") if self.cfg["watch"] else "")
+            self.hint.config(text=t("Item im Spiel mit Strg+Alt+C kopieren, der Preis erscheint hier.") if self.cfg["watch"] else "")
             return
         self.hint.config(text=t("Im Spiel {key}: Maus auf dem Item oder im Remnant.\nEsc schließt die Anzeige.",
                                 key=self.cfg["hotkey"]))
@@ -348,7 +348,7 @@ class App:
             return                                  # inzwischen ausgeschaltet oder neuer Code
         hwnd = win.foreground()
         own = not hwnd or win.is_own(hwnd)
-        self.check_text(text, None if own else (win.window_rect(hwnd), win.cursor(), hwnd))
+        self.check_text(text, None if own else (win.window_rect(hwnd), win.cursor(), hwnd), True)
         self.overlay.pinned = True                  # hier hält niemand die Taste: offen bis zum Schließen
 
     # ---------- Version und Updates ----------
@@ -750,7 +750,8 @@ class App:
         self.overlay.show_item(self.item, place)
         self.search()
 
-    def check_text(self, text, place):
+    def check_text(self, text, place, by_hand=False):
+        """by_hand: selbst kopiert, nicht über die Taste. Ohne place ist es das immer."""
         if not self.parser:
             self.set_status(t("Daten werden noch geladen, bitte gleich noch einmal."), True)
             return
@@ -763,6 +764,7 @@ class App:
                 self.prices_win.show_scan(None, self.prices, place, str(e))
             return
         self.german_game = is_german(text)
+        self.item.plain = (by_hand or not place) and any(m.ids for m in self.item.mods) and not DETAILS.search(text)
         if place:
             self.prices_win.hide()
         self.overlay.show_item(self.item, place)
@@ -1341,6 +1343,9 @@ class Overlay(Movable):
         if self.item.unknown:
             label(g, t("Nicht zugeordnet: {list}", list="; ".join(self.item.unknown)), WARN, 9, wrap=WIDTH - 40).grid(
                 row=len(self.item.mods) + 1, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        if self.item.plain:
+            label(g, t("Tipp: Kopiere mit Strg+Alt+C statt Strg+C. Dann kommen Stufen und Wertebereiche mit, und die Auswahl wird genauer."),
+                  GOLD, 9, wrap=WIDTH - 40).grid(row=len(self.item.mods) + 2, column=0, columnspan=3, sticky="w", pady=(4, 0))
 
     def _ticked(self, m):
         m.dropped = False                           # ab jetzt entscheidet der Nutzer

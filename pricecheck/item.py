@@ -10,6 +10,7 @@ ROLL = re.compile(r"(?<=\d)\([+-]?[\d.]+(?:[-–—][+-]?[\d.]+)?\)")          #
 OPEN = re.compile(r"\((?:\.\.\.|…)\)")                    # "Grants Lesser Assault Affinity(...)": zufällig aus vielen gewählt
 TAG = re.compile(r" \((rune|added rune|enchant|implicit|desecrated|crafted|fractured|mutated|scourge)\)$")
 HEADER = re.compile(r'^\{ (?P<kind>[^"—(]*?)\s*(?:"(?P<name>[^"]*)")?\s*(?:\((?:Tier|Rank): (?P<tier>\d+)\))?\s*(?:—.*)?\}$')
+DETAILS = re.compile(r"^\{ ", re.M)          # Kopfzeilen der Modifier, nur bei Strg+Alt+C
 EXPLICIT_GROUPS = ("explicit", "fractured", "crafted", "desecrated")
 
 CATEGORY = {
@@ -103,6 +104,7 @@ class Item:
     raw: str = ""
     shown_name: str = ""            # Originalnamen bei deutschem Spiel
     shown_base: str = ""
+    plain: bool = False             # von Hand nur mit Strg+C kopiert, ohne Stufen und Wertebereiche
 
     @property
     def title(self):

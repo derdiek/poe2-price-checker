@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.51 (test version)
+LootScale – PoE2 Price Checker 0.9.52 (test version)
 
 Up to 0.9.46 the tool was just called "PoE2 Price Checker". The exe is still PoE2PriceChecker.exe, so shortcuts and updates keep working.
 
@@ -58,7 +58,7 @@ GEFORCE NOW
 If the game runs in GeForce Now, start the tool on your own PC:
 1. In the main window turn on "GeForce Now: get items from the web search" and click "Copy link".
 2. Open the Steam browser inside GeForce Now and paste the link there with Ctrl+V. The code is then already filled in.
-3. Copy an item in the game with Ctrl+C and paste it on the page with Ctrl+V. The tool shows the price on your PC.
+3. Copy an item in the game with Ctrl+Alt+C (Ctrl+C works too, but is less accurate) and paste it on the page with Ctrl+V. The tool shows the price on your PC.
    The window stays open until you close it with ✕ or paste the next item.
 For this the item text briefly passes through derdiek.de and is deleted there as soon as the tool picks it up.
 In the Currency Exchange and at a Remnant, Ctrl+E reads the stream image directly. The sharper the stream, the better it works.

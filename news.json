@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.52",
+  "de": ["Selbst kopierte Items: Hinweis im Preisfenster, wenn mit Strg+Alt+C eine genauere Auswahl möglich ist"],
+  "en": ["Items you copy yourself: a tip in the price window when Ctrl+Alt+C would give a more accurate selection"]},
  {"version": "0.9.51",
   "de": ["GeForce Now: Das Preisfenster bleibt offen, bis du es schließt, egal wie \"Preisfenster schließen\" eingestellt ist"],
   "en": ["GeForce Now: the price window stays open until you close it, whatever \"Close price window\" is set to"]},
