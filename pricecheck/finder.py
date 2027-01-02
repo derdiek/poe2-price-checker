@@ -115,6 +115,7 @@ class Part:
     limit: float | None = None      # gesuchter Grenzwert, None = egal
     must: bool = False
     off: bool = False               # im Ergebnis abgewählt
+    twin: bool = False              # Zeile ohne Zahl, die es nur zusammen mit einer anderen des Modifiers gibt: kein eigener Suchwert
 
     @property
     def shown_span(self):
@@ -235,6 +236,9 @@ class Data:
         for k, (en, de, ids, lower) in enumerate(row[2]):
             flat = [x for t in row[3] for x in t[k + 1] if x is not None]
             p.parts.append(Part(en, de, ids, lower, (min(flat), max(flat)) if flat else None))
+        lead = next((x for x in p.parts if x.span), p.parts[0])
+        for x in p.parts:
+            x.twin = x is not lead and not x.span
         return p
 
     @staticmethod
@@ -421,7 +425,7 @@ def build(target, picks, props, clean=True, gem_level=0):
     seen = set()
     for pick in picks:
         for k, p in enumerate(pick.parts):
-            if p.ids[0] in seen or p.off or pick.sure and p.limit is None:                    # gleiche Werte zählt die Trade-Seite zusammen
+            if p.ids[0] in seen or p.off or p.twin or pick.sure and p.limit is None:                    # gleiche Werte zählt die Trade-Seite zusammen
                 continue
             seen.add(p.ids[0])
             one = p.limit is not None and p.text.count("#") == 1

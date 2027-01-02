@@ -2152,7 +2152,7 @@ class Finder:
                     p.off = not pick.sure
                 elif m.manual != p.limit:
                     p.limit, pick.tier = m.manual, None
-        self.picks = {i: p for i, p in self.picks.items() if not all(x.off for x in p.parts)}
+        self.picks = {i: p for i, p in self.picks.items() if not all(x.off or x.twin for x in p.parts)}
         self._fill()
 
     def _escape(self):
@@ -2530,8 +2530,9 @@ class Finder:
     def _row(self, i, n):
         """Ein Modifier je Zeile: Text, Stufe, Mindestwert, möglicher Bereich, Pflicht und ✕ zum Entfernen."""
         pick, boxes, g = self.picks[i], [], self.rows
+        own_rows = [p for p in pick.parts if not p.twin]
         name = label(g, self._text(i), TEXT, 9, wrap=360)
-        name.grid(row=n, column=0, rowspan=len(pick.parts), sticky="w", pady=2)
+        name.grid(row=n, column=0, rowspan=len(own_rows), sticky="w", pady=2)
         gone = label(g, "✕", DIM, 10, cursor="hand2", padx=6)
         gone.grid(row=n, column=5, padx=(4, 0))
         gone.bind("<ButtonRelease-1>", lambda e: self.remove(i))
@@ -2560,7 +2561,7 @@ class Finder:
             tiers.bind("<<ComboboxSelected>>", chosen)
             for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
                 tiers.bind(ev, lambda e: self._wheel(e) or "break")            # Scrollen soll die Stufe nicht verstellen
-        for r, p in enumerate(pick.parts, n):
+        for r, p in enumerate(own_rows, n):
             if p.span:
                 b = put(entry(g, 7), r, 2)
                 low, high = self.data.possible(self.target, p)
@@ -2574,7 +2575,7 @@ class Finder:
                 must = tk.BooleanVar(value=p.must)
                 c = put(check(g, "", must, lambda p=p, v=must: (setattr(p, "must", v.get()), setattr(pick, "auto", False), self.changed())), r, 4)
                 c.var = must
-        return len(pick.parts)
+        return len(own_rows)
 
     @staticmethod
     def _number(text):

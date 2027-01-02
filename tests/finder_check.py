@@ -48,6 +48,9 @@ assert got == {"#% increased Physical Damage": (0, 120), "+# to Accuracy Rating"
 assert left == ["#% increased Melee Strike Range with this weapon"], left
 assert not finder.same_words("# to level of all attack skills", "# to level of all trap skills") and finder.same_words("melee strike rance", "melee strike range")
 bo = D.by_class(n("Boots")); got = D.guide(bo, [["Boots", "18% increased Mana Cost Efficiency"]])[0]; assert list(got.values()) == [18] and set(got) <= set(bo.mods) and not set(got) & set(D.by_class(n("Boots")).mods), got
+# Zwei Zeilen ohne Zahl sind ein Modifier: ein Suchwert, ein Kästchen
+vamp = next(i for i in D.by_class(n("Two Hand Swords")).mods if D.mods[i][2][0][0] == "Your Sand Disks are Vampiric"); vp = D.pick(vamp); assert [p.twin for p in vp.parts] == [False, True]
+assert [m.ids for m in finder.build(sw, [vp], {}).mods] == [vp.parts[0].ids]; vp.parts[0].must = True; assert finder.build(sw, [vp], {}).mods[0].key
 # „Möglich“ zeigt die höchste Summe aus mehreren Modifiern, die Stufen bleiben einzeln
 sw = D.by_class(n("Two Hand Swords")); p = pick(sw, "increased physical damage", 0).parts[0]; assert D.possible(sw, p) == (40, 258) and p.span == (40, 179), D.possible(sw, p)
 p = pick(sw, "attack speed", 1).parts[0]; assert D.possible(sw, p) == (5, 28); assert D.possible(name("ventor's gamble"), D.pick(name("ventor's gamble").sure[0]).parts[0])
@@ -199,4 +202,5 @@ b = next(w for w in f.inputs[k] if w.winfo_class() == "Entry"); b.insert("end", 
 f.picks[k].set_tier(1); f._fill(); combo = next(w for w in f.inputs[k] if w.winfo_class() == "TCombobox"); assert combo.get().startswith("T2: ") and len(combo["values"]) == len(f.picks[k].row[3]) + 1
 b = next(w for w in f.inputs[k] if w.winfo_class() == "Entry"); b.delete(0, "end"); b.insert(0, "12"); f._value_typed(f.picks[k], f.picks[k].parts[0], b, None); assert f.picks[k].tier is None and combo.current() == 0       # eigener Wert löst die Stufe ab
 f.result._leave_out(m); assert not f.picks and f.result.title.cget("text") == a.item.title; f._escape(); a.root.update(); assert not f.result.visible and not f.result.win.winfo_ismapped()
+f._show(D.by_class(next(i for i, c in enumerate(D.classes) if c[0] == "Two Hand Swords"))); f.picks = {vamp: D.pick(vamp)}; f._fill(); assert sum(w.winfo_class() == "Checkbutton" for w in f.inputs[vamp]) == 1
 a.root.destroy(); print("Item-Suche-Prüfung bestanden")
