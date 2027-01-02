@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.53",
+  "de": ["Neuer Knopf \"Item-Suche öffnen\": im Browser ein Item wählen und nur die Modifier sehen, die es haben kann"],
+  "en": ["New button \"Open item search\": pick an item in the browser and see only the modifiers it can have"]},
  {"version": "0.9.52",
   "de": ["Selbst kopierte Items: Hinweis im Preisfenster, wenn mit Strg+Alt+C eine genauere Auswahl möglich ist"],
   "en": ["Items you copy yourself: a tip in the price window when Ctrl+Alt+C would give a more accurate selection"]},

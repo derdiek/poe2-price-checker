@@ -42,6 +42,7 @@ EN = {
     "Nur exakt gleiche Basis vergleichen": "Compare exact same base only",
     "Item aus Zwischenablage prüfen": "Check item from clipboard",
     "Preisliste öffnen": "Open price list",
+    "Item-Suche öffnen": "Open item search",
     "Lade Daten …": "Loading data …",
     "Im Spiel {key}: Maus auf dem Item oder im Remnant.\nEsc schließt die Anzeige.":
         "In game {key}: mouse over the item or inside the remnant.\nEsc closes the display.",

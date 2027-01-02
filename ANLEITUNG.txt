@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.52 (Testversion)
+LootScale – PoE2 Price Checker 0.9.53 (Testversion)
 
 Bis 0.9.46 hieß das Tool nur "PoE2 Price Checker". Die exe heißt weiter PoE2PriceChecker.exe, damit Verknüpfungen und Updates klappen.
 
@@ -52,6 +52,10 @@ Die passendsten stehen oben, bei gleicher Zahl das günstigste zuerst.
 Klick auf ein Angebot öffnet genau dieses auf der Trade-Seite. Bist du dort angemeldet, kannst du es kaufen.
 Das Tool selbst kauft nichts und kennt deine Anmeldung nicht.
 Unter "Zuletzt geprüft" zeigt der Tooltip die Werte deines eigenen Items.
+
+ITEM-SUCHE
+"Item-Suche öffnen" im Hauptfenster startet die Suche im Browser. Dort wählst du ein Item nach Namen oder Art und siehst
+nur die Modifier, die es haben kann. Die fertige Suche öffnet sich auf der Trade-Seite. So findest du auch Items, die du nicht hast.
 
 GEFORCE NOW
 Läuft das Spiel in GeForce Now, startest du das Tool auf deinem eigenen PC:

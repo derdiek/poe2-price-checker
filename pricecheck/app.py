@@ -248,8 +248,10 @@ class App:
             row=8, column=0, columnspan=2, sticky="ew", pady=(10, 4))
         button(r, t("Letztes Ergebnis zeigen"), self.show_last).grid(
             row=9, column=0, columnspan=2, sticky="ew", pady=(0, 4))
-        button(r, t("Preisliste öffnen"), lambda: self.prices_win.browse()).grid(
-            row=10, column=0, columnspan=2, sticky="ew", pady=(0, 8))
+        lists = tk.Frame(r, bg=BG)
+        lists.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(0, 8))
+        button(lists, t("Preisliste öffnen"), lambda: self.prices_win.browse()).pack(fill="x")
+        button(lists, t("Item-Suche öffnen"), lambda: win.open_url(link.address("", i18n.lang))).pack(fill="x", pady=(4, 0))
         self.link_box = tk.Frame(r, bg=BG)
         self.link_box.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         self._show_link()

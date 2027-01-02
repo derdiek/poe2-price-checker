@@ -26,7 +26,8 @@ def shown(code):
 
 
 def address(code, lang):
-    return f"https://{HOST}{PATH if lang == 'de' else '/poe2/en/price-checker/web/'}#{code}"     # nach # geht nichts an den Server
+    """Item-Suche im Browser, mit code auch verbunden. Nach # geht nichts an den Server."""
+    return f"https://{HOST}{PATH if lang == 'de' else '/poe2/en/price-checker/web/'}" + (f"#{code}" if code else "")
 
 
 class Link(threading.Thread):
