@@ -63,6 +63,22 @@ def guide_value(line, text):
     return sum(found) / want if want and len(found) == want else None
 
 
+GUIDE_PROPS = {"armour": "ar", "rüstung": "ar", "evasion rating": "ev", "evasion": "ev", "ausweichwert": "ev", "energy shield": "es", "energieschild": "es"}
+
+
+def guide_props(target, lines):
+    """Abwehrwerte im Kopf des Items -> {"ar": Zahl}. DPS fehlen, weil sie sich schon aus den Modifiern ergeben."""
+    names = {plain(x): p for x, p in GUIDE_PROPS.items() if p in target.props}
+    out = {}
+    for n, line in enumerate(lines):
+        name, sep, rest = line.partition(":")
+        if sep and (hit := difflib.get_close_matches(plain(name.strip()), names, 1, .88)):
+            found = re.search(r"\d+", rest) or re.search(r"^\s*\d+", "".join(lines[n + 1:n + 2]))          # die Zahl steht manchmal allein in der nächsten Zeile
+            if found:
+                out.setdefault(names[hit[0]], float(found[0]))
+    return out
+
+
 def popular(category):
     """Waffen für Angriffe: Der Schaden steckt schon in der DPS, dazu zählt vor allem das Tempo."""
     return POPULAR.get(category) or (((SPEED,), ATTACK) if category.startswith("weapon.") else ((), ()))
@@ -192,8 +208,8 @@ class Data:
     def by_class(self, c, v=0, name=None):
         cls, de, cat, _, variants = self.classes[c]
         v = variants[v]
-        weapon = cat.startswith("weapon") and not cat.endswith(("wand", ".staff", "sceptre", "trap"))
         armour = cat.startswith("armour") and cat != "armour.quiver"
+        weapon = cat.startswith("weapon") and not cat.endswith(("wand", ".staff", "sceptre", "trap"))
         props = WEAPON_STATS if weapon else tuple(p for p in ("ar", "ev", "es") if not v[3] or p in v[3]) if armour else ()
         base = name[0] if name else v[2]
         title = own(name[0], name[1]) if name else own(cls, de) + (f" ({own(v[0], v[1])})" if v[0] else "")
@@ -235,7 +251,7 @@ class Data:
         target = self.by_name(name) if not gear or it.rarity == "Normal" else self.by_class(name[5], name[6])
         picks, left, done = {}, [], set()
         mods = [m for m in it.mods if m.ids and (m.kind in EXPLICIT_GROUPS or m.kind == "enchant" and it.corrupted)]
-        wanted = [m for m in mods if (m in use or not m.enabled and RESIST.match(_key(m.text))) and not m.minor]        # Widerstände zählen sonst nur in ihrer Summe
+        wanted = [m for m in mods if (m in use or m.note == "in DPS enthalten" or not m.enabled and RESIST.match(_key(m.text))) and not m.minor]        # Widerstände zählen sonst nur in ihrer Summe
         of = lambda ids: next((m for m in mods if set(ids) & set(m.ids)), None)
         for m in wanted:
             if id(m) in done:
@@ -258,7 +274,7 @@ class Data:
                     p.limit = own_mod.bound(discount)
                     p.narrow()
         left += [m for m in mods if m.minor and m not in wanted]
-        props = {m.prop: m.bound(discount) for m in use if m.kind == "prop" and m.prop in target.props and m.value}
+        props = {m.prop: m.bound(discount) for m in use if m.kind == "prop" and m.prop in target.props and m.prop not in WEAPON_STATS and m.value}         # DPS ergeben sich aus den übernommenen Modifiern
         if target.gem and it.gem_level:
             props["gem"] = it.gem_level
         return target, picks, props, [(m.shown if i18n.lang == "de" else "") or m.text for m in left], name
@@ -288,6 +304,19 @@ class Data:
             if hit:
                 return None, kinds[hit[0]]
         return None, None
+
+    def guide(self, target, readings):
+        """Mehrere Lesungen desselben Bilds (oder ein Text) abgleichen: Je Zahl gilt, was am häufigsten gelesen wurde.
+        -> ({Nummer: Wert oder None}, [nicht möglich], {Wert im Kopf: Zahl})"""
+        mods = [self.guide_mods(target, lines) for lines in readings]
+        props = [guide_props(target, lines) for lines in readings]
+
+        def most(found):
+            found = [v for v in found if v is not None]
+            return max(found, key=found.count) if found else None                          # bei Gleichstand die erste Lesung
+        ids = [i for i in dict.fromkeys(i for m, _ in mods for i in m) if i in mods[0][0] or sum(i in m for m, _ in mods) > 1]
+        keys = dict.fromkeys(k for p in props for k in p)
+        return {i: most([m.get(i) for m, _ in mods]) for i in ids}, mods[0][1], {k: most([p.get(k) for p in props]) for k in keys}
 
     def guide_mods(self, target, lines):
         """Modifier, die im Guide auf dem Item stehen -> ({Nummer: Wert oder None}, [auf diesem Item nicht möglich])"""

@@ -69,8 +69,8 @@ After that you can compare lower tiers of the most expensive modifier. Each of t
 
 To paste, use Ctrl+V in the field "Name or item" or the button "Paste":
 - An item copied in the game. Its modifiers are then selected, with the values lowered by your percentage.
-- An item from a guide. Press Win+Shift+S and capture the item, or copy its text. The modifiers shown on the item are used, with their values lowered by your percentage.
-  For uniques, only the name counts.
+- An item from a guide. Press Win+Shift+S and capture the item, or copy its text. The modifiers shown on the item are used, with their values lowered by your percentage,
+  plus armour, evasion and energy shield. For uniques, only the name counts.
   If no item type is shown, choose it first. The picture is only read on your PC. On Linux, only text works.
 
 GEFORCE NOW

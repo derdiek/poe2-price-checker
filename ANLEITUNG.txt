@@ -68,7 +68,8 @@ Danach kannst du niedrigere Stufen des teuersten Modifiers vergleichen. Jede die
 
 Einfügen geht im Feld "Name oder Item" mit Strg+V oder mit dem Knopf "Einfügen":
 - Ein im Spiel kopiertes Item. Seine Modifier sind dann ausgewählt, die Werte um den eingestellten Abschlag gesenkt.
-- Ein Item aus einem Guide. Mach mit Win+Umschalt+S einen Ausschnitt vom Item oder kopiere seinen Text. Übernommen werden die Modifier, die auf dem Item stehen, mit ihren Werten abzüglich Abschlag.
+- Ein Item aus einem Guide. Mach mit Win+Umschalt+S einen Ausschnitt vom Item oder kopiere seinen Text. Übernommen werden die Modifier, die auf dem Item stehen, mit ihren Werten abzüglich Abschlag,
+  außerdem Rüstung, Ausweichen und Energieschild.
   Bei Uniques zählt nur der Name.
   Steht keine Itemart dabei, wähle sie vorher. Das Bild liest das Tool nur auf deinem PC. Unter Linux geht nur Text.
 

@@ -2018,7 +2018,7 @@ class Finder:
         w.grid_propagate(False)
         app.root.bind("<Escape>", lambda e: self._escape())
         w.columnconfigure(1, weight=1)
-        w.rowconfigure(6, weight=1)
+        w.rowconfigure(9, weight=1)
         label(w, t("Name oder Item")).grid(row=0, column=0, sticky="w", padx=(0, 12), pady=3)
         top = tk.Frame(w, bg=BG)
         top.grid(row=0, column=1, sticky="ew", pady=3)
@@ -2125,8 +2125,8 @@ class Finder:
     def arrange(self):
         """Auswahl oben, Ergebnis darunter. Solange die Liste hinter „+“ offen ist, hat sie den Platz."""
         below = self.result.visible and not self.opened()
-        self.win.rowconfigure(6, weight=0 if below else 1)
-        self.win.rowconfigure(9, weight=1 if below else 0)
+        self.win.rowconfigure(6, weight=1 if self.opened() else 0)               # Knöpfe stehen immer direkt unter den Modifiern
+        self.win.rowconfigure(9, weight=0 if self.opened() else 1)
         if below:
             self.result.win.grid(row=9, column=0, columnspan=2, sticky="nsew", pady=(10, 0))
         else:
@@ -2197,14 +2197,14 @@ class Finder:
     def _read_picture(self):
         """Bildausschnitt aus einem Guide. Er wird nur hier auf dem PC gelesen."""
         try:
-            lines, error = self.app.ocr.picture(), None
+            readings, error = [self.app.ocr.picture(f) for f in (2.0, 1.5, 2.5)], None      # einzelne Zahlen gehen je nach Größe verloren
         except (scan.ScanError, OSError, ValueError) as e:
-            lines, error = [], str(e)
-        self.app.post(lambda: self.say(error, True) if error else self.take_guide(lines))
+            readings, error = [], str(e)
+        self.app.post(lambda: self.say(error, True) if error else self.take_guide(*readings))
 
-    def take_guide(self, lines):
+    def take_guide(self, *readings):
         """Empfohlenes Item aus einem Guide: Name, Basis oder Itemart und die genannten Modifier, Werte mit dem eingestellten Abschlag."""
-        name, kind = self.data.guide_target(lines)
+        name, kind = next((x for x in map(self.data.guide_target, readings) if x != (None, None)), (None, None))
         if not name and kind is None:
             kind = self.kind.current()                      # schon gewählte Itemart gilt
             if kind < 0:
@@ -2212,9 +2212,9 @@ class Finder:
         unique = name and len(name) < 6
         c, v = (name[5], name[6]) if name and not unique else (kind, 0)
         target = self.data.by_name(name) if unique else self.data.by_class(c, v)
-        ids, left = ({}, []) if unique else self.data.guide_mods(target, lines)          # ein Unique hat seine eigenen Modifier
+        ids, left, head = ({}, [], {}) if unique else self.data.guide(target, readings)          # ein Unique hat seine eigenen Modifier
         extra, off = [], self.app.cfg["discount"]
-        if not unique and not ids:
+        if not unique and not ids and not head:
             return self.say(t("Keinen passenden Modifier erkannt. Nimm den Bildausschnitt möglichst nah am Text auf."), True)
         self.clear()
         if unique:
@@ -2229,13 +2229,16 @@ class Finder:
                 p = self.picks[i].parts[0]
                 if v is not None and p.span:
                     p.least = Mod(p.text.replace("#", "1"), "explicit", -abs(v) if p.lower else v, lower_better=p.lower, key=True).bound(off / 100)
-            while not self._fits():
+            for p, v in head.items():
+                self.props[p].delete(0, "end")
+                self.props[p].insert(0, num(Mod("", "prop", v).bound(off / 100)))
+            while self.picks and not self._fits():
                 extra.insert(0, self.picks.popitem()[0])
             self._fill()
         names = lambda found: "; ".join(self.data.title(i).replace("\n", " / ") for i in found)
         self.say(" ".join(filter(None, (
             t("Unique aus dem Guide erkannt. Gesucht wird nach dem Namen, Werte kannst du erhöhen.") if unique
-            else t("Aus dem Guide übernommen, mit {n} % Abschlag auf die Werte.", n=off) if any(v is not None for v in ids.values())
+            else t("Aus dem Guide übernommen, mit {n} % Abschlag auf die Werte.", n=off) if head or any(v is not None for v in ids.values())
             else t("Aus dem Guide übernommen. Wie hoch die Werte sein sollen, legst du bei „Stufe“ oder „Ab“ fest."),
             t("Nicht übernommen: {list}", list=names(extra)) if extra else "",
             t("Auf diesem Item nicht möglich: {list}", list="; ".join(left)) if left else ""))))
@@ -2426,8 +2429,8 @@ class Finder:
     def _fit(self):
         """Die Tabelle ist so hoch wie ihr Inhalt. Wird es eng, bekommt sie einen Scrollbalken."""
         need, room = self.rows.winfo_reqheight(), self.box.winfo_height() - self.plus.winfo_reqheight() - 16
-        if self.result.visible and not self.opened():
-            room = max(110, self.win.winfo_height() * 3 // 10)                   # den Rest braucht das Ergebnis
+        if not self.opened():
+            room = max(110, self.win.winfo_height() * (3 if self.result.visible else 6) // 10)                   # den Rest braucht das Ergebnis
         high = max(1, min(need, max(90, int(room * .5)) if self.opened() else max(60, room)))
         self.canvas.config(height=high, scrollregion=(0, 0, 1, need))
         if need > high:

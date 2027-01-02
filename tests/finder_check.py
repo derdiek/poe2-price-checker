@@ -105,11 +105,20 @@ assert list(limits().values()) == [None, 5, 24.75] and not any(p.auto for p in f
 # Schwert von einem Guide-Bild: Rune und Modifier mit gleichem Text, „28%“ als „2896“ gelesen
 clip[0] = "GALE BEAK\nGREATSWORD\nTWO HAND SWORD: ITEM LEVEL 77\nQUALITY: +20%\nPHYSICAL DAMAGE: 591-1238 (1170.9 DPS)\nRANGE:\n16\n4096 INCREASED PHYSICAL DAMAGE\nGRANTS SKILL: LEVEL 17 BLOOD POOL\n234% INCREASED PHYSICAL DAMAGE\nADDS 51 TO 86 PHYSICAL DAMAGE\n*174 TO ACCURACY RATING\n2896 INCREASED ATTACK SPEED\n[PRESS ALT TO INSPECTI"; f.paste()
 assert f.target.category == "weapon.twosword" and limits() == {"#% increased Physical Damage": 210, "Adds # to # Physical Damage": 61.65, "+# to Accuracy Rating": 156, "#% increased Attack Speed": 25}, (f.target.category, limits())
+assert {k: e.get() for k, e in f.props.items()} == {"dps": "", "pdps": "", "edps": ""}                # ausfüllbar, aber leer: DPS ergeben sich aus den Modifiern
+sword = clip[0].replace("2896", "28%").splitlines(); bad = [x.replace("234% ", "").replace("51 TO 86", "51 TO 88").replace("1170.9", "1179.9") for x in sword]
+f.take_guide(bad, sword, sword); assert list(limits().values()) == [210, 61.65, 156, 25], limits()       # eine Lesung verliert oder verwechselt Zahlen
+clip[0] = "Item Class: Two Hand Swords\nRarity: Rare\nGale Beak\nGreatsword\n--------\nPhysical Damage: 500-1000\nAttacks per Second: 1.28\n--------\nItem Level: 77\n--------\n150% increased Physical Damage\nAdds 51 to 86 Physical Damage\n20% increased Attack Speed"; f.paste()
+assert limits() == {"#% increased Physical Damage": 135, "Adds # to # Physical Damage": 61.65, "#% increased Attack Speed": 18}, limits()           # kopierte Waffe ebenso
+assert not any(e.get() for e in f.props.values())
+f.props["pdps"].insert(0, "500"); f.props["edps"].insert(0, "20"); f.picks.popitem(); assert {m.prop: m.manual for m in f.item().mods if m.prop} == {"pdps": 500, "edps": 20}       # von Hand
+f.take_guide(sword)
 heads = sorted((int(w.grid_info()["row"]), w.cget("text")) for w in f.rows.winfo_children() if w.winfo_class() == "Label" and w.cget("text") in [i18n.t(f.SIDE[k]) for k in (0, 1)])
 assert [x for _, x in heads] == [i18n.t("Präfixe"), i18n.t("Suffixe")] and all((int(f.inputs[i][0].grid_info()["row"]) > heads[1][0]) == (D.mods[i][0] == 1) for i in f.picks), heads
 assert sorted(w.get() for i in f.picks for w in f.inputs[i] if w.winfo_class() == "Entry") == ["156", "210", "25", "61.65"] or "61,65" in str([w.get() for i in f.picks for w in f.inputs[i] if w.winfo_class() == "Entry"])
 f.clear(); clip[0] = MODS; f.paste(); assert not f.target and f.note.cget("text"); f.kind.current(n("Spears")); f._kind_changed(); f.paste(); assert f.target.category == "weapon.spear" and len(f.picks) == 3
 clip[0] = "Stiefel\n• 30% erhöhte Bewegungsgeschwindigkeit\n• +100 zu maximalem Leben\n• +40% zu Feuerwiderstand"; f.paste(); assert f.target.category == "armour.boots" and sorted(limits().values()) == [27, 36, 90], limits()
+clip[0] = "Boots\nARMOUR: 200\nENERGY SHIELD:\n50\n30% increased Movement Speed"; f.paste(); assert {k: e.get() for k, e in f.props.items()} == {"ar": "180", "ev": "", "es": "45"}
 clip[0] = "Unsinn"; f.paste(True); assert f.note.cget("text") and f.target
 clip[0] = "Item Class: Rings\nRarity: Unique\nVentor's Gamble\nGold Ring\n--------\nItem Level: 80\n--------\n+70 to maximum Life\n-10% to Fire Resistance\n+35% to Cold Resistance\n+20% to Lightning Resistance\n30% increased Rarity of Items found"; f.paste()
 assert f.target.name == "Ventor's Gamble" and len(f.picks) == 6 and 63 in [m.manual for m in f.item().mods], [(m.text, m.manual) for m in f.item().mods]
@@ -168,6 +177,8 @@ f = a.finder; assert f.result.visible and not a.overlay.visible; f.result.hide()
 real = a.parser.parse("Item Class: Boots\nRarity: Rare\nTest\nRough Greaves\n--------\n+50 to maximum Life"); a.item = real; assert a.view is a.overlay; a.item = it; assert a.view is f.result
 f._show(boots); q = pick(boots, "movement speed", 0, 2); k = D.mods.index(q.row); f.picks = {k: q}; f._fill(); f.search(); a.root.update(); m = f.app.item.mods[0]; W = f.win
 assert f.result.win.winfo_ismapped() and f.box.winfo_ismapped() and f.result.win.winfo_rooty() >= f.box.winfo_rooty() + f.box.winfo_height() and W.winfo_reqheight() <= 940        # Ergebnis unter der Auswahl
+def below(): a.root.update(); return (go := next(c for x in W.winfo_children() for c in x.winfo_children() if c.winfo_class() == "Button" and c.cget("text") == i18n.t("Preise suchen"))).winfo_rooty() - f.box.winfo_rooty() - f.box.winfo_height()
+assert 0 <= below() < 30; f.result.hide(); assert 0 <= below() < 30; f.search(); a.root.update(); m = a.item.mods[0]         # Knopf direkt unter den Modifiern, mit und ohne Ergebnis
 f.toggle(True); a.root.update(); assert not f.result.win.winfo_ismapped() and f.result.visible; f._escape(); a.root.update(); assert f.result.win.winfo_ismapped() and f.result.title.cget("text") == a.item.title
 f.result._lower(m, 10); assert f.picks[k].parts[0].limit == 10 and [w.get() for w in f.inputs[k] if w.winfo_class() == "Entry"] == ["10"]
 b = next(w for w in f.inputs[k] if w.winfo_class() == "Entry"); b.insert("end", "5"); f._value_typed(f.picks[k], f.picks[k].parts[0], b, None); assert f.result.title.cget("text") != a.item.title
