@@ -49,6 +49,12 @@ def guide_line(s):
     return plain(_key(re.sub(r"\s*\((?:local|lokal|implicit|rune|desecrated|crafted|fractured)\)", "", s, flags=re.I)).lstrip("+"))
 
 
+def same_words(a, b):
+    """Lesefehler verändern einzelne Buchstaben. Ein ganz anderes Wort (Attack/Trap) ist ein anderer Modifier."""
+    a, b = a.split(), b.split()
+    return len(a) != len(b) or all(x == y or len(x) < 4 and len(y) < 4 or difflib.SequenceMatcher(None, x, y).ratio() > .6 for x, y in zip(a, b))
+
+
 def guide_value(line, text):
     """Zahl zu einem im Guide erkannten Modifier, bei „51 bis 86“ die Mitte wie auf der Trade-Seite. None ohne Zahl."""
     want = text.count("#")
@@ -161,6 +167,7 @@ class Target:
     props: tuple = ()
     gem: bool = False
     sure: list = field(default_factory=list)        # davon hat jedes Exemplar
+    extra: list = field(default_factory=list)       # [Nummer, im Guide eindeutig]: Essenz- und Legierungs-Modifier, nur wenn das Item sie nennt
     sums: dict = field(default_factory=dict)        # Suchwert -> höchste Summe aus mehreren Modifiern
 
 
@@ -169,6 +176,7 @@ class Data:
         d, n = _load("mods.json"), _load("names.json")
         self.classes, self.mods, self.uniques = d["classes"], d["mods"], d["uniques"]
         self.vary = d["vary"]
+        self.extra = d["extra"]
         self.sorts = n["sorts"]
         self.names = [(x, (plain(x[0]), plain(x[1])), (x[3] or x[0]).startswith(("Runeforged ", "Runemastered "))) for x in n["names"]]
 
@@ -215,7 +223,7 @@ class Data:
         base = name[0] if name else v[2]
         title = own(name[0], name[1]) if name else own(cls, de) + (f" ({own(v[0], v[1])})" if v[0] else "")
         # Art der Abwehr ohne Basis: nur Items, die jeden dieser Werte wirklich haben
-        return Target(title, "normal", base, category=cat, mods=v[4], props=props, sums=v[5])
+        return Target(title, "normal", base, category=cat, mods=v[4], props=props, sums=v[5], extra=self.extra[c])
 
     def needs(self, c, v):
         """Abwehrwerte, die eine Unterart wie „Rüstung und Energieschild“ ausmachen."""
@@ -265,9 +273,13 @@ class Data:
                 continue
             rows = [i for i in target.mods if any(set(m.ids) & set(s[2]) for s in self.mods[i][2]) and all(of(s[2]) for s in self.mods[i][2])]
             if not rows:
+                rows = [i for i, _ in target.extra if any(set(m.ids) & set(s[2]) for s in self.mods[i][2]) and all(of(s[2]) for s in self.mods[i][2])]
+            if not rows:
                 left.append(m)
                 continue
             i = min(rows, key=lambda i: (len(self.mods[i][2]), self.mods[i][1] != (m.kind == "desecrated")))
+            if i not in target.mods:
+                target.mods = target.mods + [i]
             pick = picks[i] = self.pick(i)
             pick.sure = i in target.sure
             for p in pick.parts:
@@ -341,7 +353,14 @@ class Data:
                 for s in parts[0][:2]:
                     if s and (not des or guide_line(s) not in mine):
                         mine[guide_line(s)] = i
-        near = lambda s, keys: next(iter([s] if s in keys else difflib.get_close_matches(s, keys, 1, .9)), None) if len(s) > 6 else None
+        for i in target.mods + [i for i, clear in target.extra if clear]:                   # aus Essenzen und Legierungen, dazu Modifier aus mehreren Zeilen ohne Zahl
+            side, des, parts, tiers = self.mods[i]
+            if side < 2 and (len(parts) == 1 and i not in target.mods or len(parts) > 1 and tiers[0][1][0] is None):
+                for p in parts:
+                    for s in p[:2]:
+                        if s:
+                            mine.setdefault(guide_line(s), i)
+        near = lambda s, keys: next(iter([s] if s in keys else [k for k in difflib.get_close_matches(s, keys, 3, .9) if same_words(s, k)]), None) if len(s) > 6 else None
         picks, left, skip = {}, [], False
         for n, line in enumerate(lines):
             if skip:
@@ -359,6 +378,7 @@ class Data:
                     skip = text is both
                     left.append(every[k])
                     break
+        target.mods = target.mods + [i for i in picks if i not in target.mods]
         return picks, list(dict.fromkeys(left))
 
     def names_of(self, en):

@@ -77,6 +77,17 @@ def pool(tags, mods, cat):
         out.append(index[key])
     return sorted(out, key=lambda i: (table[i][0], table[i][1], table[i][2][0][0].lstrip("+#% ").lower()))
 
+CONQUERORS = {k: v for k, v in MODS.items() if v["domain"] == "conquerors" and v["generation_type"] in ("prefix", "suffix") and v.get("text") and "&lt;" not in v["text"]}
+SPECIAL = {(int(v["generation_type"] == "suffix"), "explicit", k) for k, v in MODS.items() if k.startswith(("Essence", "Alloy")) and v.get("text") and v["generation_type"] in ("prefix", "suffix")}
+def essence(t):
+    """Modifier aus Essenzen, deren Itemart aus dem Namen hervorgeht. Für die übrigen nennen die Spieldaten keine, sie stehen nur in extra."""
+    if "weapon" not in t and not {"wand", "staff", "sceptre"} & set(t): return set()
+    hands = ("1H", "2H") if "bow" in t else ("2H",) if "two_hand_weapon" in t or "staff" in t else ("1H",)
+    if {"wand", "staff"} & set(t): keys = [f"EssenceSpellSkillLevel{h}{p}1" for h in hands for p in ("", "Prefix")]
+    elif "sceptre" in t: keys = []
+    else: keys = [f"EssenceAttackSkillLevel{h}1" for h in hands] + [f"EssenceDamageasExtra{d}{'2H' if h == '2H' else '1'}" for h in hands for d in ("Physical", "Fire", "Cold", "Lightning")]
+    return {(int(MODS[k]["generation_type"] == "suffix"), "explicit", k) for k in keys}
+
 def together(mods, cat, limit):
     """Suchwert -> höchste Summe, wenn mehrere Modifier mit demselben Wert auf einem Item sind. Nur, wo das mehr ist als ein einzelner.
     Gleiche Gruppe schließt sich aus, je Seite höchstens limit, höchstens ein entweihter."""
@@ -112,6 +123,7 @@ for cls, name in CLASSES:
         attr = next((a[:-7] for a in t if a.endswith("_armour") and a[:-7] in ARMOUR), None)
         mods = {(int(g == "suffix"), "explicit", k) for g in ("prefix", "suffix") for f in x["mods"].get(g, {}).values() for k in f}
         mods |= {(int(v["generation_type"] == "suffix"), "desecrated", k) for k, v in DESECRATED.items() if allowed(v, t)}
+        mods |= {(int(v["generation_type"] == "suffix"), "explicit", k) for k, v in CONQUERORS.items() if allowed(v, t)} | essence(t)
         mods |= corrupt
         if attr and cls in ("Gloves", "Boots", "Helmets", "Body Armours"): key = attr
         elif cls in ("Gloves", "Boots", "Helmets", "Body Armours"): continue
@@ -204,7 +216,13 @@ for row in table:
         if s[1]: german.setdefault((s[2][0].split(".", 1)[1], bare(s[0])), s[1])
 for row in table:
     for s in row[2]: s[1] = s[1] or german.get((s[2][0].split(".", 1)[1], bare(s[0])), "")
-out = {"classes": classes, "mods": table, "uniques": uniques, "vary": vary}
+other = {e["id"].split(".", 1)[1] for es in ENTRIES.values() for e in es if e["id"].split(".")[0] in ("implicit", "rune", "enchant")}
+extra = []                                           # je Itemart [Nummer, eindeutig]: Essenz- und Legierungs-Modifier ohne bekannte Itemart. Nicht eindeutig: kann im Guide auch eine Rune oder feste Eigenschaft sein
+for cls, _, cat, _, variants in classes:
+    mine = {json.dumps([s[2] for s in table[i][2]]) for v in variants for i in v[4] if table[i][0] < 2}
+    rows = pool(set(), SPECIAL, cat) if cat.startswith(("weapon", "armour", "accessory")) else []
+    extra.append([[i, int(not any(s[2][0].split(".", 1)[1] in other for s in table[i][2]))] for i in rows if json.dumps([s[2] for s in table[i][2]]) not in mine])
+out = {"classes": classes, "mods": table, "uniques": uniques, "vary": vary, "extra": extra}
 (R / "tools/mods.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), "utf8")
 print(len(classes), "Itemarten,", len(table), "Modifier,", (R / "tools/mods.json").stat().st_size // 1024, "KB; ohne Suchwert:", len(lost))
 [print("  ", n, t[:150]) for t, n in lost.most_common(40)]

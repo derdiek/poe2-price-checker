@@ -40,6 +40,14 @@ for c, x in enumerate(D.classes):
         t = D.by_class(c, v)
         for i in t.mods:
             r = D.pick(i); r.set_tier(0); it, _ = query(t, [r]); assert it.mods and all(m.ids for m in it.mods), (x[0], r.row)
+# Guide mit besonderen Suffixen: Conquerors (zwei Zeilen) und Essenz
+GALE = """GALE BEAK|GREATSWORD|TWO HAND SWORD: ITEM LEVEL 77|QUALITY: +20%|CAN HAVE 1 ADDITIONAL CRAFTED MODIFIER|20% INCREASED PHYSICAL DAMAGE|GRANTS SKILL: LEVEL 17 BLOOD POOL|25% INCREASED MELEE STRIKE RANGE WITH THIS WEAPOS
+YOUR SAND DISKS ARE VAMPIRIC|TRIGGER BLOOD POOL WHEN YOUR SAND DISKS EXPIRE|120% INCREASED PHYSICAL DAMAGE|+97 TO ACCURACY RATING|ADDS 32 TO 54 PHYSICAL DAMAGE|+3 TO LEVEL OF ALL ATTACK SKILLS""".replace("\n", "|").split("|")
+sw = D.by_class(n("Two Hand Swords")); got, left, _ = D.guide(sw, [GALE]); got = {D.mods[i][2][0][0]: (D.mods[i][0], v) for i, v in got.items()}
+assert got == {"#% increased Physical Damage": (0, 120), "+# to Accuracy Rating": (0, 97), "Adds # to # Physical Damage": (0, 43), "Your Sand Disks are Vampiric": (1, None), "+# to Level of all Attack Skills": (1, 3)}, got
+assert left == ["#% increased Melee Strike Range with this weapon"], left
+assert not finder.same_words("# to level of all attack skills", "# to level of all trap skills") and finder.same_words("melee strike rance", "melee strike range")
+bo = D.by_class(n("Boots")); got = D.guide(bo, [["Boots", "18% increased Mana Cost Efficiency"]])[0]; assert list(got.values()) == [18] and set(got) <= set(bo.mods) and not set(got) & set(D.by_class(n("Boots")).mods), got
 # „Möglich“ zeigt die höchste Summe aus mehreren Modifiern, die Stufen bleiben einzeln
 sw = D.by_class(n("Two Hand Swords")); p = pick(sw, "increased physical damage", 0).parts[0]; assert D.possible(sw, p) == (40, 258) and p.span == (40, 179), D.possible(sw, p)
 p = pick(sw, "attack speed", 1).parts[0]; assert D.possible(sw, p) == (5, 28); assert D.possible(name("ventor's gamble"), D.pick(name("ventor's gamble").sure[0]).parts[0])
