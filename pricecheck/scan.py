@@ -39,6 +39,10 @@ class Ocr:
         out.raw, out.scale = r.get("lines") or [], r.get("scale") or 1.0
         return out
 
+    def picture(self, factor=2.0, file=""):
+        """Zeilen des Bilds in der Zwischenablage (file: nur für Tests)."""
+        return in_order(self._ask(f"bild {factor:.3f} {file}".strip()).get("lines") or [])
+
     def bright(self, spots, width, height):
         """Helligkeit gleich großer Ausschnitte der letzten Aufnahme, je Ausschnitt eine Liste von Zeilen."""
         cells = self._ask(f"hell {width} {height} " + " ".join(f"{x},{y}" for x, y in spots))["cells"]

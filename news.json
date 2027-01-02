@@ -1,4 +1,11 @@
 [
+ {"version": "0.9.56",
+  "de": ["Die Item-Suche ist jetzt immer offen. Beliebte Modifier sind schon angehakt, und je Modifier gibt es nur noch ein Feld „Ab“",
+         "Neu: kopierte Items und Empfehlungen aus Guides direkt in die Item-Suche einfügen, unter Windows auch als Bildausschnitt",
+         "Die Webseite ist nur noch zum Einfügen da, zum Beispiel für GeForce Now. Die Suche läuft ganz im Programm"],
+  "en": ["The item search is now always open. Popular modifiers are already ticked, and each modifier has just one field, “From”",
+         "New: paste copied items and recommendations from guides straight into the item search, on Windows also as a screenshot",
+         "The website is now only for pasting, for example with GeForce Now. The search runs entirely in the program"]},
  {"version": "0.9.55",
   "de": ["Die Item-Suche klappt jetzt links am Hauptfenster auf und zeigt dort auch die Ergebnisse",
          "Übersichtliche Tabelle mit Von und Bis. Bei Uniques sind die Modifier mit Wertebereich schon angehakt"],

@@ -12,7 +12,7 @@ It looks at the clipboard twice a second and ignores everything that is not a Pa
 You can turn this off with "Check copied items automatically".
 
 GEFORCE NOW
-1. Turn on "GeForce Now: get items from the web search" and click "Copy link".
+1. Turn on "GeForce Now: get items from the website" and click "Copy link".
 2. Open the link in the Steam browser inside GeForce Now.
 3. Copy an item in the game with Ctrl+Alt+C and paste it on the page with Ctrl+V. The price shows up on this PC.
 For this the item text briefly passes through derdiek.de and is deleted there as soon as LootScale picks it up.
@@ -34,7 +34,7 @@ Es sieht zweimal pro Sekunde in die Zwischenablage und beachtet nur Items aus Pa
 Abschalten kannst du das mit "Kopierte Items automatisch prüfen".
 
 GEFORCE NOW
-1. "GeForce Now: Items aus der Websuche holen" einschalten und "Link kopieren" klicken.
+1. "GeForce Now: Items von der Webseite holen" einschalten und "Link kopieren" klicken.
 2. Den Link in GeForce Now im Browser von Steam öffnen.
 3. Item im Spiel mit Strg+Alt+C kopieren und auf der Seite mit Strg+V einfügen. Der Preis erscheint auf diesem PC.
 Der Itemtext läuft dafür kurz über derdiek.de und wird dort gelöscht, sobald LootScale ihn abholt.

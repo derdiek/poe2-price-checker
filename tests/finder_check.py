@@ -43,12 +43,18 @@ for c, x in enumerate(D.classes):
 # Fenster
 a = app.App(hotkeys=False); a.parser = Parser(trade.reference("stats"), trade.reference("items")); a.client = C("Standard"); got, urls = [], []
 a.search = lambda **k: got.append((a.item, k)); win.open_url = urls.append
-f = a.finder; f.open(); a.root.update()
-f.search(); assert not got and f.note.cget("text")
+f = a.finder; a.root.update(); assert f.win.winfo_ismapped()
+f.search(); assert not got and f.note.cget("text"), (got, f.target, f.note.cget("text"))
 f.name.insert(0, "heart of the"); f._typed(type("E", (), {"keysym": "e"})); assert f.list.get(0).strip().startswith(("Herz des Abgrunds", "Heart of the Well")); f._take(); a.root.update()
 assert f.target.name == "Heart of the Well" and len(f.rows.winfo_children()) > 50
 f.search(); assert got[-1][0].name == "Heart of the Well" and got[-1][1] == {"exact": True} and a.finder.result.visible and not a.overlay.visible; f.result.hide()
-f.kind.current(n("Boots")); f._kind_changed(); f.search(); assert len(got) == 1                # ohne Haken passt jedes Item
+f.kind.current(n("Boots")); f._kind_changed(); auto = {D.title(i) for i in f.picks}; assert len(auto) == 2 and all(p.auto for p in f.picks.values()) and "★" in f.note.cget("text"), auto
+f.kind.current(n("Rings")); f._kind_changed(); assert len(f.picks) == 2 and {D.title(i) for i in f.picks} != auto and "nicht haben" not in f.note.cget("text")       # Vorauswahl wechselt still mit
+f.picks.popitem(); f._variant_changed(); assert len(f.picks) == 1                              # Abgewähltes kommt nicht zurück
+for c, x in enumerate(D.classes):                                                              # jeder Name in der Liste passt zu einem echten Modifier
+    a1, b1 = D.popular(D.by_class(c)); it = finder.build(D.by_class(c), [D.pick(i) for i in a1], {}); assert len(a1) <= 2 and C.fits(it, it.mods) and (a1 or b1 or x[2] in ("map.waystone", "sanctum.relic", "jewel")), x[0]
+    want = finder.popular(x[2]); assert len(a1) == len(want[0]), (x[0], want[0]); print("beliebt", x[0], len(a1), len(b1))
+f.kind.current(n("Boots")); f._kind_changed(); f.picks.clear(); f._fill(); f.search(); assert len(got) == 1                # ohne Haken passt jedes Item
 def tick(words, side=0):
     i = next(i for s, g in D.groups(f.target, words) for i in g if s == side and i not in f.picks)
     f.filter.delete(0, "end"); f.filter.insert(0, words); f._fill()
@@ -66,16 +72,48 @@ a.root.destroy()
 # Unique: alle festen Modifier mit Bereich sind angehakt, gesucht wird nur Eingegrenztes
 v = name("ventor's gamble"); assert len(v.sure) == 6 and not name("heart of the well").sure and all(D.mods[i][3][0][1][0] != D.mods[i][3][0][1][1] for i in v.sure)
 a = app.App(hotkeys=False); a.parser = Parser(trade.reference("stats"), trade.reference("items")); a.client = C("Standard"); got = []; a.search = lambda **k: got.append(a.item)
-f = a.finder; f.open(); f._show(v); a.root.update(); assert set(f.picks) == set(v.sure) and not f.item().mods
+f = a.finder; f._show(v); a.root.update(); assert set(f.picks) == set(v.sure) and not f.item().mods
 f.search(); assert got and got[-1].name == "Ventor's Gamble"
-def put(k, text, words="to maximum life"):
+def put(text, words="to maximum life"):
     i = next(i for s, g in D.groups(v, words) for i in g if s == 3); n = next(int(w.grid_info()["row"]) for w in f.rows.winfo_children() if w.winfo_class() == "Checkbutton" and w.grid_info()["column"] == 0 and w.cget("text") == D.title(i))
-    b = next(w for w in f.inputs[n] if w.winfo_class() == "Entry" and w.grid_info()["column"] == 2 + k); old = b.get(); b.delete(0, "end"); b.insert(0, text); b.event_generate("<KeyRelease>", keysym="1"); f._typed_value(f.picks[i].parts[0], k, b, True); return old
-assert put(0, "50") == "0" and put(1, "70") == "80"; it = f.item(); assert [(m.manual, m.other) for m in it.mods] == [(50, 70)] and "50–70" in (it.mods[0].shown or it.mods[0].text), it.mods
-q = C.build_query(None, it, it.mods, 1, 0, {}); assert q["stats"][0]["filters"][0]["value"] == {"min": 50, "max": 70}
-put(0, "0"); it = f.item(); assert it.mods[0].manual is None and it.mods[0].other == 70 and C.build_query(None, it, it.mods, 1, 0, {})["stats"][0]["filters"][0]["value"] == {"max": 70}
-put(1, "80"); assert not f.item().mods; put(0, "-5", "rarity"); assert f.item().mods[0].manual == -5 and "-5" in f.item().mods[0].text
-f._show(name("headhunter")); assert len(f.picks) == 3 and "nicht haben" not in f.note.cget("text"); f.kind.current(n("Boots")); f._kind_changed(); assert not f.picks; a.root.destroy()
+    b = next(w for w in f.inputs[n] if w.winfo_class() == "Entry"); old = b.get(); b.delete(0, "end"); b.insert(0, text); f._typed_value(f.picks[i].parts[0], b, True); return old
+assert put("50") == "0"; it = f.item(); assert [m.manual for m in it.mods] == [50] and "50" in (it.mods[0].shown or it.mods[0].text), it.mods
+q = C.build_query(None, it, it.mods, 1, 0, {}); assert q["stats"][0]["filters"][0]["value"] == {"min": 50}
+put("0"); assert not f.item().mods; put("-5", "rarity"); assert f.item().mods[0].manual == -5 and "-5" in f.item().mods[0].text
+f._show(name("headhunter")); assert len(f.picks) == 3 and "nicht haben" not in f.note.cget("text"); f.kind.current(n("Boots")); f._kind_changed(); assert all(p.auto for p in f.picks.values()); a.root.destroy()
+r = D.pick(next(i for i in range(len(D.mods)) if D.pick(i).parts[0].lower and D.pick(i).parts[0].span[0] != D.pick(i).parts[0].span[1])).parts[0]
+r.least = 20; assert r.limit == -20 and r.least == 20 and 0 < r.shown_span[0] < r.shown_span[1]; r.least = None; assert r.limit is None
+# Kopiertes Item oben einfügen
+a = app.App(hotkeys=False); a.parser = Parser(trade.reference("stats"), trade.reference("items")); a.client = C("Standard"); a.cfg["discount"] = 10; f = a.finder; clip = [""]; win.get_clipboard = lambda: clip[0]
+BOOTS = "Item Class: Boots\nRarity: Rare\nTest Track\nRough Greaves\n--------\nArmour: 100\n--------\nItem Level: 80\n--------\n30% increased Movement Speed\n+80 to maximum Life\n+35% to Fire Resistance\n+33% to Cold Resistance\n10% increased Light Radius"
+clip[0] = "Headhunter"; assert f.paste() is None and not f.target                      # ein Name wird normal eingefügt
+clip[0] = BOOTS; assert f.paste() == "break" and f.target.category == "armour.boots"; it = f.item(); by = {m.text: m.manual for m in it.mods}
+assert sorted(by.values()) == [27, 29, 31, 72, 108], by       # Rüstung auf 20 % Qualität gerechnet
+assert next(m for m in it.mods if "Movement" in m.text).key and "Light Radius" in f.note.cget("text").replace("Lichtradius", "Light Radius"), f.note.cget("text")
+clip[0] = BOOTS.replace("80 to max", "81 to max") + "\n--------\nCorrupted"; f.paste(); assert not f.clean.get() and f.item().corrupted
+# Empfehlung aus einem Guide, so wie die Texterkennung sie liest
+UNIQUE = "sman version\nHigh investi\nARVIL'S WHEEL\nHARDWOOD TARGE\nTARCE: ITEM LEVEL 100\nQUALITY: +20%\nBLOCK CHANCE: 25%\nARMOUR: 24\nng\n+60 TO MAXIMUM LIFE\nLOSE 196 OF MAXIMUM MANA ON KILL\nUSE AT LEVEL O\nSTAT PRIORITY\nREQUIRED:\n1. # TO LEVEL OF ALL MELEE SKILLS\n2. #% INCREASED PHYSICAL DAMAGE (LOCAL)"
+clip[0] = UNIQUE; assert f.paste() == "break" and f.target.name == "Arvil's Wheel" and not f.item().mods and "Melee" not in f.note.cget("text"), f.note.cget("text")
+MODS = "#% INCREASED PHYSICAL DAMAGE (LOCAL)\n+5 TO LEVEL OF ALL MELEE SKILLS\nADDS 20 TO 35 PHYSICAL DAMAGE"
+en = lambda: [D.mods[i][2][0][0] for i in f.picks]
+clip[0] = "Rare Quarterstaff\nQUARTERSTAFF: ITEM LEVEL 82\n" + MODS + "\nSTAT PRIORIN\nREQUIRED:\n1. #% INCREASED ATTACK SPEED"; f.paste()
+assert f.target.category == "weapon.warstaff" and sorted(en()) == ["#% increased Physical Damage", "+# to Level of all Melee Skills", "Adds # to # Physical Damage"], (f.target, en())      # die Prioritätenliste zählt nicht
+assert not f.item().mods[0].manual and not any(p.auto for p in f.picks.values())
+f.clear(); clip[0] = MODS; f.paste(); assert not f.target and f.note.cget("text"); f.kind.current(n("Spears")); f._kind_changed(); f.paste(); assert f.target.category == "weapon.spear" and len(f.picks) == 3
+clip[0] = "Stiefel\n• 30% erhöhte Bewegungsgeschwindigkeit\n• +100 zu maximalem Leben\n• +40% zu Feuerwiderstand"; f.paste(); assert f.target.category == "armour.boots" and len(f.picks) == 3, en()
+clip[0] = "Unsinn"; f.paste(True); assert f.note.cget("text") and f.target
+clip[0] = "Item Class: Rings\nRarity: Unique\nVentor's Gamble\nGold Ring\n--------\nItem Level: 80\n--------\n+70 to maximum Life\n-10% to Fire Resistance\n+35% to Cold Resistance\n+20% to Lightning Resistance\n30% increased Rarity of Items found"; f.paste()
+assert f.target.name == "Ventor's Gamble" and len(f.picks) == 6 and 63 in [m.manual for m in f.item().mods], [(m.text, m.manual) for m in f.item().mods]
+a.root.destroy(); bad = []
+from corpus_check import text as corpus_text
+from german_check import to_german
+n_ok = lost = 0; P0 = Parser(trade.reference("stats"), trade.reference("items"))
+for r in json.loads((R / "tests/corpus.json").read_text("utf8")):
+    for s in (corpus_text(r["item"]), to_german(corpus_text(r["item"]))[0]):
+        it = P0.parse(s); got = D.from_item(it, C.plan(C.__new__(C), it)[0][0][0], .1)
+        if not got: bad.append(it.base); continue
+        t, picks, props, left, _ = got; n_ok += 1; lost += len(left); C.build_query(None, *(lambda x: (x, x.mods))(finder.build(t, picks.values(), {k: v for k, v in props.items() if k != "gem"})), 1, 0, {})
+print("eingefügt", n_ok, "unbekannt", bad[:8], len(bad), "nicht angehakt", lost); assert n_ok > 200 and len(bad) < 10
 # Ablauf der Suche: alles Gewählte zuerst, die zehn billigsten, gelockert wird nur ganz ohne Treffer
 p, p2, p3 = (pick(boots, w, s, 2) for w, s in (("movement speed", 0), ("fire resistance", 1), ("cold resistance", 1)))
 def market(totals):
@@ -116,10 +154,8 @@ a.finder.result._lower(it.mods[0], steps[0][1]); wait(lambda: a.history[0]["kind
 a.finder.result._leave_out(it.mods[0]); wait(lambda: a.history[0]["kind"] == "result" and a.history[0]["data"].get("before"))
 assert not it.mods[0].enabled and a.history[0]["data"]["before"][0] == "100 ex" and "100 ex" in a.finder.result.info.cget("text")
 c.limiter.left = lambda: (0, 9); n = len(asked); a.compare_mods(a.history[0]); wait(lambda: a.history[0]["data"]["without"]["note"]); assert len(asked) == n       # Limit: keine Anfrage
-# Aufklappen: das Hauptfenster bleibt an seinem Platz, Ergebnis und Auswahl bleiben gleich, Strg+E nutzt weiter das Preisfenster
-f = a.finder; assert f.visible and f.result.visible and not a.overlay.visible; f.result._search(); f.result.hide(); assert not f.result.visible and f.visible
-f.hide(); a.root.update(); a.root.geometry("+1000+80"); a.root.update(); x, w = a.main.winfo_rootx(), a.root.winfo_width(); f.toggle(); a.root.update(); assert abs(a.main.winfo_rootx() - x) < 3 and a.root.winfo_width() > w + 600, (x, a.main.winfo_rootx())
-f.toggle(); a.root.update(); assert abs(a.main.winfo_rootx() - x) < 3 and a.root.winfo_width() == w
+# Ergebnis und Auswahl stehen im selben Bereich, Strg+E nutzt weiter das Preisfenster
+f = a.finder; assert f.result.visible and not a.overlay.visible; f.result._search(); f.result.hide(); assert not f.result.visible and f.win.winfo_ismapped()
 real = a.parser.parse("Item Class: Boots\nRarity: Rare\nTest\nRough Greaves\n--------\n+50 to maximum Life"); a.item = real; assert a.view is a.overlay; a.item = it; assert a.view is f.result
 f._show(boots); q = pick(boots, "movement speed", 0, 2); k = D.mods.index(q.row); f.picks = {k: q}; f._fill(); f.search(); f.result.rows[0][2].delete(0, "end"); f.result.rows[0][2].insert(0, "10"); f.result._search(); assert f.picks[k].parts[0].limit == 10
 f.result.rows[0][1].set(False); f.result._search(); assert not f.picks

@@ -1,16 +1,57 @@
 """Item-Suche ohne Oberfläche: Namen finden, gültige Modifier je Itemart und daraus ein Item für die Preissuche bauen.
 mods.json und names.json baut tools/build_mods.py, das Format steht dort."""
+import difflib
 import json
+import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import i18n
-from .item import PROP_LABEL, Item, Mod
+from .item import EXPLICIT_GROUPS, PROP_LABEL, RESIST, Item, Mod, _key
 
 HERE = Path(__file__).resolve().parent
 DES = "entweiht"
 WEAPON_STATS = ("dps", "pdps", "edps")
+LIFE, SPEED, RARITY = "+# to maximum Life", "#% increased Attack Speed", "#% increased Rarity of Items found"
+RES = tuple(f"+#% to {x} Resistance" for x in ("Fire", "Cold", "Lightning", "Chaos"))
+LEVEL = {x: f"+# to Level of all {x} Skills" for x in ("Spell", "Projectile", "Melee", "Minion", "Trap")}
+ATTACK = ("#% increased Physical Damage", "+#% to Critical Damage Bonus", "#% increased Critical Hit Chance", *LEVEL.values())
+# Beliebte Modifier je Itemart: (vorab angehakt, weitere weit oben in der Liste). Eine Einschätzung, keine Statistik:
+# wenige Schlüsselwerte entscheiden über den Preis, und mehr als zwei Pflichttreffer finden oft nichts.
+POPULAR = {
+    "accessory.ring": ((LIFE, "+#% to all Elemental Resistances"), (RARITY, *RES, "#% increased Cast Speed", "+# to maximum Mana")),
+    "accessory.amulet": ((LIFE, "+# to Spirit"), (LEVEL["Spell"], LEVEL["Projectile"], LEVEL["Melee"], LEVEL["Minion"], "#% increased Critical Damage Bonus", RARITY, "+#% to all Elemental Resistances")),
+    "accessory.belt": ((LIFE, RES[0]), (*RES[1:], "+# to Strength", "#% increased Flask Charges gained")),
+    "armour.gloves": ((LIFE, SPEED), (LEVEL["Melee"], "#% increased Critical Hit Chance", RARITY, *RES)),
+    "armour.boots": ((LIFE, "#% increased Movement Speed"), RES),
+    "armour.helmet": ((LIFE, RES[2]), (RARITY, LEVEL["Minion"], "#% increased Critical Hit Chance", "+# to maximum Energy Shield", *RES)),
+    "armour.chest": ((LIFE, "+# to Spirit"), ("+# to maximum Energy Shield", *RES)),
+    **{f"armour.{x}": ((LIFE, RES[2]), ("#% increased Block chance", "+#% to all Maximum Elemental Resistances", *RES)) for x in ("towershield", "crestshield", "targe", "buckler")},
+    "armour.focus": ((LEVEL["Spell"], "+# to maximum Energy Shield"), ("#% increased Cast Speed", "#% increased Critical Hit Chance for Spells", *RES)),
+    "armour.quiver": ((LEVEL["Projectile"], SPEED), ("#% increased Damage with Bow Skills", "#% increased Critical Damage Bonus for Attack Damage", "#% increased Critical Hit Chance for Attacks")),
+    "weapon.wand": ((LEVEL["Spell"], "#% increased Cast Speed"), ("#% more Spell Damage", "#% increased Critical Hit Chance for Spells", "#% increased Critical Spell Damage Bonus")),
+    "weapon.sceptre": ((LEVEL["Minion"], "#% increased Spirit"), ("Minions have #% increased maximum Life", "Allies in your Presence deal #% increased Damage", "+# to maximum Mana")),
+    "jewel": ((), ("#% increased Critical Damage Bonus", "#% increased Critical Hit Chance", "#% increased maximum Energy Shield", SPEED, "#% increased Cast Speed")),
+    "map.tablet": (("#% increased Pack Size in Map", ), ("#% increased Rarity of Items found in Map", "#% increased Quantity of Waystones found in Map", "Map has #% increased number of Rare Monsters", "Map has #% increased Magic Monsters")),
+    "flask.charm": ((), ("#% increased Charges gained", "#% reduced Charges per use", "Gains # Charges per Second")),
+    "flask.life": ((), ("#% increased Amount Recovered", "Gains # Charges per Second", "#% increased Charges gained")),
+}
+POPULAR["weapon.staff"], POPULAR["flask.mana"] = POPULAR["weapon.wand"], POPULAR["flask.life"]
+
+
+SINGLE = {"Quarterstaves": "quarterstaff", "Staves": "staff", "Foci": "focus"}
+
+
+def guide_line(s):
+    """„2. #% INCREASED PHYSICAL DAMAGE (LOCAL)“ -> Vergleichstext"""
+    s = re.sub(r"^\s*(?:\d{1,2}[.)]\s+|[•·*>-]\s+)", "", s.strip())
+    return plain(_key(re.sub(r"\s*\((?:local|lokal|implicit|rune|desecrated|crafted|fractured)\)", "", s, flags=re.I)).lstrip("+"))
+
+
+def popular(category):
+    """Waffen für Angriffe: Der Schaden steckt schon in der DPS, dazu zählt vor allem das Tempo."""
+    return POPULAR.get(category) or (((SPEED,), ATTACK) if category.startswith("weapon.") else ((), ()))
 
 
 def _load(name):
@@ -33,28 +74,30 @@ class Part:
     text: str
     shown: str
     ids: list
-    lower: bool                     # niedriger ist besser
+    lower: bool                     # „reduced“: die Trade-Seite führt den Wert negativ, niedriger ist stärker
     span: tuple | None              # kleinster und größter möglicher Wert, None ohne Zahl
     limit: float | None = None      # gesuchter Grenzwert, None = egal
-    other: float | None = None      # Grenze auf der Gegenseite, None = egal
     must: bool = False
     off: bool = False               # im Ergebnis abgewählt
 
     @property
-    def range(self):
-        """[von, bis]"""
-        return [self.other, self.limit] if self.lower else [self.limit, self.other]
-
-    def set_range(self, k, v):
-        """k: 0 = von, 1 = bis"""
-        if (k == 1) == self.lower:
-            self.limit = v
-        else:
-            self.other = v
+    def shown_span(self):
+        """Möglicher Bereich, wie er im Modifier steht: „15 – 35 % reduced“"""
+        return self.span and (tuple(sorted(map(abs, self.span))) if self.lower else self.span)
 
     @property
-    def free(self):
-        return self.limit is None and self.other is None
+    def least(self):
+        """Mindestwert, wie er im Feld „ab“ steht"""
+        return abs(self.limit) if self.lower and self.limit is not None else self.limit
+
+    @least.setter
+    def least(self, v):
+        self.limit, self.off = -abs(v) if self.lower and v is not None else v, False
+
+    def narrow(self):
+        """Der ganze Bereich als Grenze schränkt nichts ein."""
+        if self.span and self.limit is not None and self.least <= self.shown_span[0]:
+            self.limit = None
 
     @property
     def label(self):
@@ -66,13 +109,13 @@ class Pick:
     row: list
     parts: list = field(default_factory=list)
     tier: int | None = None
+    auto: bool = False              # vom Tool vorab angehakt und noch unberührt
     sure: bool = False              # hat jedes Exemplar dieses Uniques: ohne Grenze unnötig in der Suche
 
     def set_tier(self, n):
         self.tier = n
         for i, p in enumerate(self.parts):
             if p.span:
-                p.other = None
                 p.limit = None if n is None else self.row[3][n][i + 1][1 if p.lower else 0]
 
 
@@ -158,6 +201,117 @@ class Data:
     def title(self, i):
         return "\n".join(own(s[0], s[1]) for s in self.mods[i][2])
 
+    def popular(self, target):
+        """-> ([vorab anzuhakende Nummern], [weitere beliebte])"""
+        rows = {}
+        for i in target.mods:
+            side, des, parts = self.mods[i][:3]
+            if side < 2 and not des and len(parts) == 1 and target.category:
+                rows[parts[0][0]] = i                   # Seltenheit gibt es als Präfix und Suffix: das Suffix steht später und gilt
+        return tuple([rows[x] for x in names if x in rows] for names in popular(target.category))
+
+    def from_item(self, it, use, discount):
+        """Kopiertes Item in die Auswahl übernehmen. use: Modifier, die auch die Preisprüfung nehmen würde.
+        -> (Target, {Nummer: Pick}, {Wert: Mindestwert}, [nicht Übernommenes]) oder None"""
+        unique = it.rarity == "Unique"
+        name = next((n for n in self.names_of(it.name if unique else it.base) if (self.sorts[n[2]][0] == "unique") == unique), None)
+        if not name:
+            return None
+        gear = len(name) > 5
+        target = self.by_name(name) if not gear or it.rarity == "Normal" else self.by_class(name[5], name[6])
+        picks, left, done = {}, [], set()
+        mods = [m for m in it.mods if m.ids and (m.kind in EXPLICIT_GROUPS or m.kind == "enchant" and it.corrupted)]
+        wanted = [m for m in mods if (m in use or not m.enabled and RESIST.match(_key(m.text))) and not m.minor]        # Widerstände zählen sonst nur in ihrer Summe
+        of = lambda ids: next((m for m in mods if set(ids) & set(m.ids)), None)
+        for m in wanted:
+            if id(m) in done:
+                continue
+            rows = [i for i in target.mods if any(set(m.ids) & set(s[2]) for s in self.mods[i][2]) and all(of(s[2]) for s in self.mods[i][2])]
+            if not rows:
+                left.append(m)
+                continue
+            i = min(rows, key=lambda i: (len(self.mods[i][2]), self.mods[i][1] != (m.kind == "desecrated")))
+            pick = picks[i] = self.pick(i)
+            pick.sure = i in target.sure
+            for p in pick.parts:
+                own_mod = of(p.ids)
+                done.add(id(own_mod))
+                if own_mod not in wanted:
+                    p.off = True
+                    continue
+                p.must = own_mod.key and not pick.sure
+                if p.span:
+                    p.limit = own_mod.bound(discount)
+                    p.narrow()
+        left += [m for m in mods if m.minor and m not in wanted]
+        props = {m.prop: m.bound(discount) for m in use if m.kind == "prop" and m.prop in target.props and m.value}
+        if target.gem and it.gem_level:
+            props["gem"] = it.gem_level
+        return target, picks, props, [(m.shown if i18n.lang == "de" else "") or m.text for m in left], name
+
+    def guide_target(self, lines):
+        """Worum es in einem Guide geht: Unique, Basis oder Itemart -> (Namenseintrag oder None, Nummer der Itemart oder None)"""
+        found = {}
+        for n, keys, _ in self.names:
+            if self.sorts[n[2]][0] == "unique" or len(n) > 5:
+                for k in keys:
+                    found.setdefault(k, n)
+        unique = [k for k, n in found.items() if self.sorts[n[2]][0] == "unique"]
+        rest = [k for k, n in found.items() if len(n) > 5]
+        texts = [plain(s.strip()) for s in lines if len(s.strip()) > 4]
+        for keys in (unique, rest):
+            for exact in (True, False):
+                for s in texts:
+                    hit = (s in keys and [s]) if exact else difflib.get_close_matches(s, keys, 1, .88)
+                    if hit:
+                        return found[hit[0]], None
+        kinds = {}
+        for i, c in enumerate(self.classes):
+            for k in (c[0], c[1], SINGLE.get(c[0], c[0].removesuffix("s"))):
+                kinds[plain(k)] = i
+        for s in lines:
+            hit = difflib.get_close_matches(plain(s.split(":")[0].strip()), kinds, 1, .8)
+            if hit:
+                return None, kinds[hit[0]]
+        return None, None
+
+    def guide_mods(self, target, lines):
+        """Modifier, die im Guide auf dem Item stehen -> ([Nummern], [auf diesem Item nicht möglich])"""
+        end = next((i for i, s in enumerate(lines) if difflib.SequenceMatcher(None, plain(s.strip()), "stat priority").ratio() > .8), None)
+        lines = lines[:end]                                 # die Prioritätenliste darunter gilt nicht für dieses Item
+        mine, every = {}, {}
+        for i, (side, des, parts, _) in enumerate(self.mods):
+            if len(parts) == 1 and side != 2:
+                for s in parts[0][:2]:
+                    if s:
+                        every.setdefault(guide_line(s), s)
+        for i in target.mods:
+            side, des, parts = self.mods[i][:3]
+            if len(parts) == 1 and side != 2:
+                for s in parts[0][:2]:
+                    if s and (not des or guide_line(s) not in mine):
+                        mine[guide_line(s)] = i
+        near = lambda s, keys: next(iter([s] if s in keys else difflib.get_close_matches(s, keys, 1, .9)), None) if len(s) > 6 else None
+        picks, left, skip = [], [], False
+        for n, line in enumerate(lines):
+            if skip:
+                skip = False
+                continue
+            s, both = guide_line(line), guide_line(line + " " + lines[n + 1]) if n + 1 < len(lines) else ""
+            for text in (both, s):                          # lange Modifier stehen auf zwei Zeilen
+                if k := near(text, mine):
+                    skip = text is both
+                    picks.append(mine[k])
+                    break
+                if k := near(text, every):
+                    skip = text is both
+                    left.append(every[k])
+                    break
+        return list(dict.fromkeys(picks)), list(dict.fromkeys(left))
+
+    def names_of(self, en):
+        return [n for n, _, _ in self.names if n[0] == en]
+
     def groups(self, target, words=""):
         """-> [(Seite, [Nummern])], Seite: 0 Präfix, 1 Suffix, 2 verderbt, 3 Unique"""
         words = words.lower().split()
@@ -181,14 +335,8 @@ def weaker(tiers, k, p, most=3):
 
 
 def value(p):
-    """Gesuchte Grenzen als Text: 25, 20–30 oder ≤30"""
-    show = (lambda v: f"{v:g}") if p.span and p.span[0] < 0 < p.span[1] else lambda v: f"{abs(v):g}"
-    if p.other is None:
-        return show(p.limit)
-    if p.limit is None:
-        return ("≥" if p.lower else "≤") + show(p.other)
-    a, b = sorted((p.limit, p.other), key=float if p.span and p.span[0] < 0 < p.span[1] else abs)
-    return show(a) if a == b else f"{show(a)}–{show(b)}"
+    """Gesuchter Mindestwert als Text"""
+    return f"{p.limit if p.span and p.span[0] < 0 < p.span[1] else abs(p.limit):g}"
 
 
 def build(target, picks, props, clean=True, gem_level=0):
@@ -201,12 +349,12 @@ def build(target, picks, props, clean=True, gem_level=0):
     seen = set()
     for pick in picks:
         for k, p in enumerate(pick.parts):
-            if p.ids[0] in seen or p.off or pick.sure and p.free:                    # gleiche Werte zählt die Trade-Seite zusammen
+            if p.ids[0] in seen or p.off or pick.sure and p.limit is None:                    # gleiche Werte zählt die Trade-Seite zusammen
                 continue
             seen.add(p.ids[0])
-            one = not p.free and p.text.count("#") == 1
+            one = p.limit is not None and p.text.count("#") == 1
             fill = lambda s: s.replace("#", value(p)) if one else s
-            it.mods.append(Mod(fill(p.text), "enchant" if pick.row[0] == 2 else "explicit", p.limit, list(p.ids), other=p.other, lower_better=p.lower,
+            it.mods.append(Mod(fill(p.text), "enchant" if pick.row[0] == 2 else "explicit", p.limit, list(p.ids), lower_better=p.lower,
                                shown=fill(p.shown) if i18n.lang == "de" else "", key=p.must, note=DES if pick.row[1] else "",
                                tier=None if pick.tier is None else pick.tier + 1))
             it.mods[-1].part = pick, p
@@ -214,5 +362,5 @@ def build(target, picks, props, clean=True, gem_level=0):
                 it.mods[-1].steps = weaker(pick.row[3], k, p)
     for m in it.mods:
         m.manual = m.value                          # eingegebene Grenze gilt genau, ohne Abschlag
-    it.raw = json.dumps([target.title, target.base, clean, gem_level, [[m.text, m.prop, m.value, m.other, m.key, m.ids] for m in it.mods]])
+    it.raw = json.dumps([target.title, target.base, clean, gem_level, [[m.text, m.prop, m.value, m.key, m.ids] for m in it.mods]])
     return it

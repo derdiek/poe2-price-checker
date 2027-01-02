@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.55 (test version)
+LootScale – PoE2 Price Checker 0.9.56 (test version)
 
 Up to 0.9.46 the tool was just called "PoE2 Price Checker". The exe is still PoE2PriceChecker.exe, so shortcuts and updates keep working.
 
@@ -55,19 +55,24 @@ The tool itself buys nothing and does not know your login.
 Under "Recently checked" the tooltip shows the values of your own item.
 
 ITEM SEARCH
-"Open item search" unfolds on the left of the main window and also finds items you do not own:
-1. Type a name (uniques, gems and currency too) or choose an item type.
-2. Tick modifiers. Only those the item can have are listed. Choose a tier or enter Min and Max.
-   For uniques, the modifiers every copy has are already ticked. Narrow down only what matters to you, the rest is ignored.
-   Modifiers with a fixed value are not listed, because they are the same on every copy.
-3. "Search prices" shows the ten cheapest offers in the same place, "Change selection" takes you back. "Trade site" opens the same search in your browser, also for a live search.
-If no offer matches everything, the tool loosens the search and says so. Anything marked "required" always stays in.
-"Which modifier makes it expensive?" searches once without each value and shows what you save.
-After that you can compare lower tiers of the most expensive modifier. Each of these searches uses one check.
+The left part of the main window also finds items you do not own:
+1. Type a name at the top (also uniques, gems, currency) or choose an item type.
+2. Tick modifiers. Only those the item can have are listed. Popular ones have a ★, and one or two of them are usually ticked already.
+   That selection is a judgement, not a statistic. Under "Tier" or "From" you set how high a value should be at least.
+   For uniques, the modifiers every copy has are already ticked. Raise only what matters to you, the rest is ignored.
+3. "Search prices" shows the ten cheapest offers in the same place, "Change selection" takes you back. "Trade site" opens the same search in your browser, also for live search.
+If no offer matches everything, the tool loosens the search and tells you. What you mark as "Required" stays in.
+"Which modifier makes it expensive?" searches once without each of the values and shows what you save.
+After that you can compare lower tiers of the most expensive modifier. Each of these searches costs one check.
+
+To paste, use Ctrl+V in the field "Name or item" or the button "Paste":
+- An item copied in the game. Its modifiers are then ticked, with the values lowered by your percentage.
+- An item from a guide. Press Win+Shift+S and capture the item, or copy its text. The name and the modifiers shown on the item are used.
+  If no item type is shown, choose it first. The picture is only read on your PC. On Linux, only text works.
 
 GEFORCE NOW
 If the game runs in GeForce Now, start the tool on your own PC:
-1. In the main window turn on "GeForce Now: get items from the web search" and click "Copy link".
+1. In the main window turn on "GeForce Now: get items from the website" and click "Copy link".
 2. Open the Steam browser inside GeForce Now and paste the link there with Ctrl+V. The code is then already filled in.
 3. Copy an item in the game with Ctrl+Alt+C (Ctrl+C works too, but is less accurate) and paste it on the page with Ctrl+V. The tool shows the price on your PC.
    The window stays open until you close it with ✕ or paste the next item.

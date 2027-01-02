@@ -1,4 +1,4 @@
-LootScale – PoE2 Price Checker 0.9.55 (Testversion)
+LootScale – PoE2 Price Checker 0.9.56 (Testversion)
 
 Bis 0.9.46 hieß das Tool nur "PoE2 Price Checker". Die exe heißt weiter PoE2PriceChecker.exe, damit Verknüpfungen und Updates klappen.
 
@@ -54,19 +54,24 @@ Das Tool selbst kauft nichts und kennt deine Anmeldung nicht.
 Unter "Zuletzt geprüft" zeigt der Tooltip die Werte deines eigenen Items.
 
 ITEM-SUCHE
-"Item-Suche öffnen" klappt links am Hauptfenster auf und sucht auch Items, die du nicht hast:
-1. Namen eintippen (auch Uniques, Gemmen, Währung) oder eine Itemart wählen.
-2. Modifier anhaken. Es stehen nur die da, die das Item haben kann. Stufe wählen oder Von und Bis eintragen.
-   Bei Uniques sind die Modifier, die jedes Exemplar hat, schon angehakt. Grenze nur ein, was dir wichtig ist, der Rest bleibt egal.
-   Modifier mit festem Wert fehlen in der Liste, denn sie sind bei jedem Exemplar gleich.
+Der linke Teil des Hauptfensters sucht auch Items, die du nicht hast:
+1. Oben einen Namen eintippen (auch Uniques, Gemmen, Währung) oder eine Itemart wählen.
+2. Modifier anhaken. Es stehen nur die da, die das Item haben kann. Beliebte haben ein ★, ein bis zwei davon sind meist schon angehakt.
+   Diese Auswahl ist eine Einschätzung, keine Statistik. Bei "Stufe" oder "Ab" legst du fest, wie hoch ein Wert mindestens sein soll.
+   Bei Uniques sind die Modifier, die jedes Exemplar hat, schon angehakt. Erhöhe nur, was dir wichtig ist, der Rest bleibt egal.
 3. "Preise suchen" zeigt die zehn billigsten Angebote im selben Bereich, "Auswahl ändern" führt zurück. "Trade-Seite" öffnet dieselbe Suche im Browser, auch für die Livesuche.
 Passt kein Angebot auf alles, lockert das Tool die Suche und sagt es dazu. Was du mit "Pflicht" markierst, bleibt dabei.
 "Welcher Modifier macht es teuer?" sucht je einmal ohne einen der Werte und zeigt, was du sparst.
 Danach kannst du niedrigere Stufen des teuersten Modifiers vergleichen. Jede dieser Suchen kostet eine Prüfung.
 
+Einfügen geht im Feld "Name oder Item" mit Strg+V oder mit dem Knopf "Einfügen":
+- Ein im Spiel kopiertes Item. Seine Modifier sind dann angehakt, die Werte um den eingestellten Abschlag gesenkt.
+- Ein Item aus einem Guide. Mach mit Win+Umschalt+S einen Ausschnitt vom Item oder kopiere seinen Text. Übernommen werden der Name und die Modifier, die auf dem Item stehen.
+  Steht keine Itemart dabei, wähle sie vorher. Das Bild liest das Tool nur auf deinem PC. Unter Linux geht nur Text.
+
 GEFORCE NOW
 Läuft das Spiel in GeForce Now, startest du das Tool auf deinem eigenen PC:
-1. Im Hauptfenster "GeForce Now: Items aus der Websuche holen" einschalten und "Link kopieren" klicken.
+1. Im Hauptfenster "GeForce Now: Items von der Webseite holen" einschalten und "Link kopieren" klicken.
 2. In GeForce Now den Browser von Steam öffnen und den Link dort mit Strg+V einfügen. Der Code ist dann schon eingetragen.
 3. Item im Spiel mit Strg+Alt+C kopieren (Strg+C geht auch, ist aber ungenauer) und auf der Seite mit Strg+V einfügen. Den Preis zeigt das Tool auf deinem PC.
    Das Fenster bleibt offen, bis du es mit ✕ schließt oder das nächste Item einfügst.

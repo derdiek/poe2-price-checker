@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LootScale: PoE2 Price Checker Online in Your Browser</title>
-<meta name="description" content="LootScale is a free PoE2 price checker online, no download and no login: paste a copied Path of Exile 2 item and see prices on the official trade site with a ready-made search.">
+<meta name="description" content="PoE2 price checker online, free and without a login: paste a copied item. The price shows up in LootScale on your PC, for example with GeForce Now, or you open the finished search on the trade site.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="LootScale: PoE2 Price Checker Online in Your Browser">
-<meta property="og:description" content="LootScale is a free PoE2 price checker online, no download and no login: paste a copied Path of Exile 2 item and see prices on the official trade site with a ready-made search.">
+<meta property="og:description" content="PoE2 price checker online, free and without a login: paste a copied item. The price shows up in LootScale on your PC, for example with GeForce Now, or you open the finished search on the trade site.">
 <meta property="og:url" content="https://derdiek.de/poe2/en/price-checker/web/">
 <meta property="og:image" content="https://derdiek.de/poe2/price-checker/web-en.webp">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "LootScale Online", "alternateName": "PoE2 Price Checker Online", "url": "https://derdiek.de/poe2/en/price-checker/web/", "description": "LootScale is a free PoE2 price checker online, no download and no login: paste a copied Path of Exile 2 item and see prices on the official trade site with a ready-made search.", "applicationCategory": "GameApplication", "operatingSystem": "Any", "browserRequirements": "JavaScript", "inLanguage": "en", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "LootScale Online", "alternateName": "PoE2 Price Checker Online", "url": "https://derdiek.de/poe2/en/price-checker/web/", "description": "PoE2 price checker online, free and without a login: paste a copied item. The price shows up in LootScale on your PC, for example with GeForce Now, or you open the finished search on the trade site.", "applicationCategory": "GameApplication", "operatingSystem": "Any", "browserRequirements": "JavaScript", "inLanguage": "en", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
 <link rel="canonical" href="https://derdiek.de/poe2/en/price-checker/web/">
 <link rel="alternate" hreflang="de" href="https://derdiek.de/poe2/price-checker/web/">
 <link rel="alternate" hreflang="en" href="https://derdiek.de/poe2/en/price-checker/web/">
@@ -23,17 +23,16 @@
 <header class="band"><div class="in">
 <img class="logo" src="../../../price-checker/icon.svg" width="72" height="72" alt="">
 <h1>LootScale: PoE2 Price Checker Online</h1>
-<p>Type a name, or copy an item in the game with Ctrl+C and paste it here, then open the search on the official trade site.</p>
+<p>Copy an item in the game and paste it here. With your code, LootScale on your PC shows the price. Without a code, you open the finished search on the trade site.</p>
 </div></header>
-<nav class="band"><div class="in"><a href="../">Windows program that shows prices</a><a href="../../../price-checker/web/" lang="de" hreflang="de">Deutsch</a><div class="set"><label>League<select id="league"></select></label><label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label><label title="Code from the Windows program, for example for GeForce Now">Code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="ABCD-2345"></label><span id="linkState" role="status" hidden></span></div></div></nav>
+<nav class="band"><div class="in"><a href="../">Download LootScale</a><a href="../../../price-checker/web/" lang="de" hreflang="de">Deutsch</a><div class="set"><label>League<select id="league"></select></label><label>Listings<select id="status"><option value="securable">Instant buyout</option><option value="available">Instant buyout and in person</option><option value="any">All, including offline</option></select></label><label title="Code from the Windows program, for example for GeForce Now">Code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="ABCD-2345"></label><span id="linkState" role="status" hidden></span></div></div></nav>
 
 <main class="band"><div class="in">
 <div class="card">
-<div id="paste" class="byname"><label for="text">Name or copied item</label>
-<textarea id="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" spellcheck="false" autocomplete="off" placeholder="Type a name, for example Heart of the Well, or paste an item with Ctrl+V" autofocus></textarea><ul id="hits" role="listbox" aria-label="Item name" hidden></ul></div>
+<label for="text">Copied item</label>
+<textarea id="text" spellcheck="false" autocomplete="off" placeholder="Click here and paste the item with Ctrl+V" autofocus></textarea>
 <p id="linkSent" role="status" hidden></p>
 <div class="opts">
-<div id="choose" hidden><label>or item type<select id="kind"></select></label><label id="variantBox" hidden>Variant<select id="variant"></select></label></div>
 <label id="discountBox">Lower the values by<select id="discount"><option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option></select></label>
 <button type="button" id="clear">Clear</button>
 </div>
@@ -41,59 +40,49 @@
 <noscript><p class="msg">This page needs JavaScript.</p></noscript>
 </div>
 
-<section id="picker" class="card" hidden>
-<div class="top"><div><label for="find">Find a modifier</label><input type="search" id="find" autocomplete="off" placeholder="for example life"></div><div id="props"></div></div>
-<div class="sides"><fieldset><legend>Prefixes</legend><div id="side0"></div></fieldset><fieldset><legend>Suffixes</legend><div id="side1"></div></fieldset><details id="corrupt"><summary>Corrupted modifiers</summary><div id="side2"></div></details></div>
-</section>
-
 <section id="result" class="card" hidden>
 <h2 id="name"></h2><p id="info"></p>
 <p id="baseBox"><label><input type="checkbox" id="base"> Only the base <span id="baseName"></span></label></p>
-<table id="mods"><thead><tr><th>Modifier</th><th class="n">Min</th><th class="n">Max</th><th class="must">Required</th></tr></thead><tbody id="rows"></tbody></table>
 <div class="find"><div class="left">
 <p id="needBox" class="need"><select id="need" aria-label="How many must match"></select><span id="of"></span></p>
-<p id="limit" class="msg" hidden></p>
 <p id="one"></p>
 <p id="big" class="msg" hidden></p>
-<textarea id="url" readonly spellcheck="false" aria-label="Search URL"></textarea>
 </div>
 <div class="go"><a id="go" target="_blank" rel="noopener noreferrer">Search on the trade site</a><a id="loose" class="alt" target="_blank" rel="noopener noreferrer" hidden></a><a id="near" class="alt" target="_blank" rel="noopener noreferrer" hidden></a><button type="button" id="copy">Copy link</button></div>
 </div>
+<details id="change"><summary>Adjust values</summary>
+<table id="mods"><thead><tr><th>Modifier</th><th class="n">Min</th><th class="n">Max</th><th class="must">Required</th></tr></thead><tbody id="rows"></tbody></table>
+</details>
 </section>
 </div></main>
 
 <section class="band zone"><div class="in two">
 <div>
-<h2>How to price check an item online</h2>
+<h2>See the price in the program on your PC</h2>
+<p>This is what the page is for: the game runs somewhere else, for example in GeForce Now or on a second PC, and LootScale runs on the PC in front of you.</p>
 <ol>
-<li><b>Copy:</b> point at the item in Path of Exile 2 and press Ctrl+C.</li>
-<li><b>Paste:</b> click the box above and press Ctrl+V. The important modifiers are already ticked with sensible minimum values.</li>
-<li><b>Search:</b> “Search on the trade site” opens the finished search. There you see what others ask for similar items.</li>
+<li><b>Get the code:</b> turn on “GeForce Now” in LootScale. Your code is shown there.</li>
+<li><b>Connect:</b> open this page in a browser on the device the game runs on and enter the code at the very top. In GeForce Now, use the Steam browser.</li>
+<li><b>Paste:</b> copy an item in the game with Ctrl+Alt+C and paste it here with Ctrl+V. You see the price in the program.</li>
 </ol>
-<h2>Search for an item you don’t have yet</h2>
-<p>Type the name at the top, for example of a unique, and click the matching suggestion. Or leave the field empty and choose the item type below it. You then only see modifiers that can appear on this item, with their tiers. Tick what you want and open the finished search.</p>
-<h2>Tips</h2>
+<h2>Without the program</h2>
+<p>Paste the item and click “Search on the trade site”. The important modifiers are already selected. You only see prices there.</p>
 <ul>
-<li><b>No results?</b> Click “Looser”. Each listing may then lack one value or have it lower, except required ones. Or lower the values further.</li>
-<li><b>Only much stronger items found?</b> “Similar” also limits DPS, armour, evasion or energy shield upwards and lets more modifiers be missing. If a stronger item is cheaper, go by its price.</li>
-<li><b>Required</b> means no listing may lack this value. It is preset for skill levels, movement speed and Spirit.</li>
-<li><b>Copy more detail:</b> with Ctrl+Alt+C the game also includes tiers and possible values.</li>
-<li>You only see prices on the trade site. They are what sellers ask, the price actually paid can be lower.</li>
+<li><b>No results?</b> Click “Looser” or lower the values further.</li>
+<li><b>Only much stronger items found?</b> “Similar” also limits DPS, armour, evasion or energy shield upwards.</li>
+<li><b>Want to leave out a value?</b> You can do that under “Adjust values”.</li>
 </ul>
 </div>
 <div>
 <h2>Common questions</h2>
-<h3>Do I have to install anything or log in?</h3>
-<p>Not here. The trade site may ask for a login for very large searches. Untick a few modifiers in that case.</p>
-<h3>My game runs on another device, does that work?</h3>
-<p>Yes, for example with GeForce Now or a second PC. You need to be able to copy the item in the game and paste it into a browser there, on GeForce Now for example the one in Steam. If the Windows program runs on your own PC, it can show you the price right away:</p>
-<ol><li>Turn on “GeForce Now” in LootScale. Your code is shown there.</li><li>Open this page in a browser on the device the game runs on and enter the code at the very top.</li><li>Paste items here. You see the price in the program on your PC.</li></ol>
+<h3>Where did the item search go?</h3>
+<p>It is now part of <a href="../#search">LootScale for Windows and Linux</a>, which also shows the prices right away. You choose the name, item type and only valid modifiers in the program.</p>
 <h3>What about PS5 or Xbox?</h3>
-<p>Items cannot be read automatically there. Open this page on your phone or PC, choose the item type and tick the modifiers shown on your item.</p>
+<p>Items cannot be read automatically there. Use LootScale on a PC next to your console: in the item search, choose the item type and tick the modifiers shown on your item.</p>
+<h3>Do I have to log in?</h3>
+<p>Not here. The trade site may ask for a login for very large searches. In that case untick a few modifiers under “Adjust values”.</p>
 <h3>Which items does LootScale recognize?</h3>
 <p>Gear such as weapons, armour, rings, amulets and jewels, in English and German.</p>
-<h3>What more can the Windows program do?</h3>
-<p>It shows prices right in the game, also in the Currency Exchange and for Remnant rewards. Get <a href="../">LootScale for Windows</a>.</p>
 <h2>What happens to the item?</h2>
 <p>The text stays in your browser and is not sent to derdiek.de, unless you connected your program with a code above. In that case it goes to your program through derdiek.de and is deleted when it is picked up. Only when you open the search link does pathofexile.com receive the values searched for. Your browser remembers the league, the percentage and the listing type for your next visit.</p>
 </div>
@@ -102,7 +91,6 @@
 <footer class="band"><div class="in">
 <p>Unofficial fan tool, not affiliated with Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</p>
 <details><summary>Licenses</summary>
-<p>The list of modifiers possible on each item comes from the data of <a href="https://github.com/repoe-fork/poe2">RePoE (repoe-fork/poe2)</a>, also under the MIT License. The modifiers of unique items come from <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2">Path of Building</a>, Copyright (c) 2016 David Gowor, MIT License as well.</p>
 <p>The code of this page is licensed under the GPL 3. The German language data is partly derived from <a href="https://github.com/Kvan7/Exiled-Exchange-2">Exiled Exchange 2</a>:</p>
 <pre lang="en">MIT License
 

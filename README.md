@@ -89,7 +89,7 @@ baut `tools/build_de.py` aus der Trade-API und den Sprachdaten von
 
 ## Webversion
 
-`web/` ist eine Seite für den Browser: Item einfügen, Modifier und Bereiche anpassen, fertige Suche auf der Trade-Seite öffnen.
-Ins selbe Feld lässt sich ein Name tippen (`tools/names.json`, ebenfalls aus `build_mods.py`). Bleibt das Feld leer, wählt man eine Itemart und sieht nur Modifier, die darauf möglich sind. Die Liste `tools/mods.json` entsteht mit
+`web/` ist eine Seite für den Browser: kopiertes Item einfügen, mit einem Code ans Programm auf einem anderen PC schicken oder die fertige Suche auf der Trade-Seite öffnen.
+Namen, Itemarten und gültige Modifier gibt es nur in der Item-Suche des Programms (`pricecheck/finder.py`). Deren Listen `tools/names.json` und `tools/mods.json` entstehen mit
 `python tools/build_mods.py <Ordner RePoE> <Ordner Uniques>` aus den Daten von [RePoE](https://github.com/repoe-fork/poe2) und [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (beide MIT) und muss nach größeren Patches neu gebaut werden. `python tests/mods_check.py` prüft sie an echten Angeboten.
-Sie fragt selbst keine Preise ab. `python tools/build_web.py [Zielordner]` baut die Daten, `python tests/web_check.py` (braucht Node) vergleicht sie mit dem Programm.
+Die Webseite fragt selbst keine Preise ab. `python tools/build_web.py [Zielordner]` baut die Daten, `python tests/web_check.py` (braucht Node) vergleicht sie mit dem Programm.

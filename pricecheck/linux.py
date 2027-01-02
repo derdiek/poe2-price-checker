@@ -57,6 +57,10 @@ def get_clipboard():
     return None
 
 
+def has_picture():
+    return False            # die Texterkennung gibt es nur unter Windows
+
+
 def set_clipboard(text):
     _root.clipboard_clear()
     _root.clipboard_append(text)

@@ -252,6 +252,11 @@ def get_clipboard():
     return _clipboard(read)
 
 
+def has_picture():
+    """Liegt ein Bild in der Zwischenablage, zum Beispiel von Win+Umschalt+S?"""
+    return any(u32.IsClipboardFormatAvailable(f) for f in (2, 8))
+
+
 def set_clipboard(text):
     data = ctypes.create_unicode_buffer(text)
 
