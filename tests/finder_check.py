@@ -51,6 +51,13 @@ bo = D.by_class(n("Boots")); got = D.guide(bo, [["Boots", "18% increased Mana Co
 # Zwei Zeilen ohne Zahl sind ein Modifier: ein Suchwert, ein Kästchen
 vamp = next(i for i in D.by_class(n("Two Hand Swords")).mods if D.mods[i][2][0][0] == "Your Sand Disks are Vampiric"); vp = D.pick(vamp); assert [p.twin for p in vp.parts] == [False, True]
 assert [m.ids for m in finder.build(sw, [vp], {}).mods] == [vp.parts[0].ids]; vp.parts[0].must = True; assert finder.build(sw, [vp], {}).mods[0].key
+# Helm mit fester Basis, fünf Werten und drei Pflichtwerten passt in eine Suche
+he = D.by_class(*(x := D.names_of("Brigand Mask")[0])[5:7], x); hp = []
+for w, side, v, must in (("maximum life", 0, 52, 0), ("maximum mana", 0, 81, 0), ("rarity of items", 0, 17, 1), ("cold resistance", 1, 35, 1), ("all minion skills", 1, 2, 1)):
+    i = next(i for i in he.mods if D.mods[i][0] == side and len(D.mods[i][2]) == 1 and w in D.mods[i][2][0][0].lower()); p = D.pick(i); p.parts[0].limit, p.parts[0].must = v, bool(must); hp.append(p)
+it = finder.build(he, hp, {}); assert trade.Client.fits(it, it.mods); q = trade.Client.build_query(None, it, it.mods, 4, 0, {})
+assert q["type"] == "Brigand Mask" and [(s["value"]["min"], len(s["filters"])) for s in q["stats"]] == [(3, 3), (1, 2)], q["stats"]
+assert all(trade.Client._cost(trade.Client.build_query(None, it, m, k, 0, {})) <= 95 for m, k, _ in trade.Client.plan(trade.Client.__new__(trade.Client), it)[0])
 # „Möglich“ zeigt die höchste Summe aus mehreren Modifiern, die Stufen bleiben einzeln
 sw = D.by_class(n("Two Hand Swords")); p = pick(sw, "increased physical damage", 0).parts[0]; assert D.possible(sw, p) == (40, 258) and p.span == (40, 179), D.possible(sw, p)
 p = pick(sw, "attack speed", 1).parts[0]; assert D.possible(sw, p) == (5, 28); assert D.possible(name("ventor's gamble"), D.pick(name("ventor's gamble").sure[0]).parts[0])

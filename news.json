@@ -1,4 +1,7 @@
 [
+ {"version": "0.9.59",
+  "de": ["Item-Suche: Mehrere Pflichtwerte zusammen mit einer festen Basis führten zu „Zu viele Modifier“. Jetzt passen mehr Werte in eine Suche"],
+  "en": ["Item search: several required values together with a fixed base led to “Too many modifiers”. More values now fit into one search"]},
  {"version": "0.9.58",
   "de": ["Items aus Guides als Text oder Bild mit Strg+V einfügen: auch die Werte werden übernommen, um deinen Abschlag gesenkt", "Gewählte Modifier stehen getrennt nach Präfixen und Suffixen", "„Möglich“ zeigt den ganzen Bereich, auch wenn zwei Modifier sich addieren. Im Angebotsvergleich stehen sie einzeln", "Die Item-Suche kennt jetzt auch Conquerors-Modifier und Modifier aus Essenzen und Legierungen"],
   "en": ["Paste items from guides with Ctrl+V, as text or as a picture: the values are now taken over too, lowered by your percentage", "Chosen modifiers are grouped into prefixes and suffixes", "“Possible” shows the full range, even when two modifiers add up. The offer comparison lists them separately", "Item search now also knows Conquerors modifiers and modifiers from essences and alloys"]},

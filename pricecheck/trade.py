@@ -439,7 +439,11 @@ class Client:
                 equip[m.prop] = {**rng, "max": top[1]} if top and m.prop == top[0] else rng
             else:
                 (must if m.key else stats).append([{"id": i, "value": rng} if rng else {"id": i} for i in m.ids])
-        q["stats"] += [{"type": "count", "value": {"min": 1}, "filters": s} for s in must]
+        # Pflichtwerte mit nur einer Kennung in eine Gruppe, die ganz zutreffen muss: Jede eigene Gruppe vergrößert die Suche
+        single = [s[0] for s in must if len(s) == 1]
+        if single:
+            q["stats"].append({"type": "count", "value": {"min": len(single)}, "filters": single})
+        q["stats"] += [{"type": "count", "value": {"min": 1}, "filters": s} for s in must if len(s) > 1]
         need -= len(must)
         if must and (need < 1 or not stats):
             pass                                 # nur die Pflichtwerte zählen
