@@ -13,3 +13,12 @@ for x in json.loads((R / "tests/corpus.json").read_text("utf8")):
 assert n > 80, n
 assert [app.match_color(*v) for v in ((5, 5), (4, 5), (3, 5), (2, 5), (0, 1))] == [app.GREEN, app.SURE[2][1], app.SURE[2][1], app.SCRAP, app.SCRAP]
 print("Treffer je Angebot geprüft:", n, "Items")
+
+# Gleicher Modifier aus zwei Quellen (fixiert und normal) steht getrennt im Angebot, zählt aber zusammen
+def two(*mods): return {"explicitMods": [{"description": d, "hash": f"stat.{g}.{h}"} for g, h, d in mods]}
+def want(h, bound, lower=False): return [{"text": "x", "kind": "explicit", "prop": "", "ids": [f"explicit.{h}"], "own": None, "lower": lower, "bound": bound}]
+PH, AD = "stat_1509134228", "stat_1940865751"
+raw = two(("fractured", PH, "170% increased [Physical|Physical] Damage"), ("explicit", PH, "64% increased [Physical|Physical] Damage"))
+rows, other = c.compare(want(PH, 210), raw, P.stats); assert rows[0]["state"] == "ok" and rows[0]["value"] == 234 and rows[0]["text"] == "234% increased Physical Damage" and not other, (rows, other)
+assert c.matches(want(PH, 240), raw, P.stats) == (0, 1)
+raw = two(("crafted", AD, "Adds 20 to 30 Physical Damage"), ("explicit", AD, "Adds 30 to 50 Physical Damage")); rows = c.compare(want(AD, 61.65), raw, P.stats)[0]; assert rows[0]["value"] == 65 and rows[0]["state"] == "ok", rows

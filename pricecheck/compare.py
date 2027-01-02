@@ -72,6 +72,18 @@ def matches(wanted, raw, stats):
     return sum(r["state"] == "ok" for r in rows), len(rows)
 
 
+def _total(same):
+    """Gleiche Modifier zusammenzählen wie die Trade-Seite. Getrennt stehen sie da, wenn einer davon z. B. gecraftet oder fixiert ist."""
+    values = [m["value"] for m in same]
+    if len(same) == 1 or None in values:
+        return same[0]["text"], values[0]
+    value = sum(values)
+    text = same[0]["text"]
+    if len(re.findall(NUM, text)) == 1:
+        return re.sub(NUM, lambda n: ("+" if n[0][0] == "+" else "") + f"{abs(value) if n[0][0] != '-' else value:g}", text), value
+    return " + ".join(m["text"] for m in same), value
+
+
 def compare(wanted, raw, stats):
     """-> (Zeilen zu den gesuchten Werten, übrige Modifier des Angebots)
     Zeile: text, own, value, state = ok | low (vorhanden, aber zu schwach) | missing"""
@@ -90,8 +102,10 @@ def compare(wanted, raw, stats):
             if hits:
                 there = True
                 used.update(hits)
-                pick = (min if s["lower"] else max)(hits, key=lambda i: mods[i]["value"] or 0)
-                text, value = mods[pick]["text"], mods[pick]["value"]
+                found = {}
+                for i in hits:
+                    found.setdefault(mods[i]["id"], []).append(mods[i])
+                text, value = (min if s["lower"] else max)((_total(same) for same in found.values()), key=lambda x: x[1] or 0)
         if not there:
             state, value = "missing", None
             if s["kind"] not in ("prop", "pseudo"):
